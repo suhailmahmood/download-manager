@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EDM.App/EDM.App.csproj" />
+    <Project Path="src/EDM.Cli/EDM.Cli.csproj" />
+    <Project Path="src/EDM.Core/EDM.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EDM.Tests/EDM.Tests.csproj" />
+  </Folder>
+</Solution>

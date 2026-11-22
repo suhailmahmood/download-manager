@@ -1,0 +1,156 @@
+using System.Text.Json;
+
+namespace EDM.Settings;
+
+/// <summary>
+/// Optional isolated instance, picked by the EDM_INSTANCE environment variable (lowercase letters, digits, underscore).
+/// A named instance has its own pipe, mutexes, data folder (%LOCALAPPDATA%\EDM-name) and native-host name (edm_host_name),
+/// so a throwaway engine can run beside the real one. Unset means the normal instance; an invalid value exits with an error.
+/// </summary>
+public static class Instance
+{
+    static string? _name;
+    public static string Name => _name ??= Read();
+    /// <summary>"" for the normal instance, else "-name".</summary>
+    public static string Suffix => Name.Length == 0 ? "" : "-" + Name;
+
+    /// <summary>The raw EDM_INSTANCE value if it is invalid (so a GUI can show it), else null. Never exits.</summary>
+    public static string? InvalidValue()
+    {
+        var v = RawValue();
+        return IsValid(v) ? null : v;
+    }
+
+    /// <summary>EDM_INSTANCE trimmed and lowercased; "" when unset.</summary>
+    static string RawValue() => (Environment.GetEnvironmentVariable("EDM_INSTANCE") ?? "").Trim().ToLowerInvariant();
+
+    static bool IsValid(string v) => v.Length == 0 || v.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_');
+
+    static string Read()
+    {
+        var v = RawValue();
+        if (v.Length == 0) return "";
+        if (!IsValid(v))
+        {
+            // never fall back to the real instance: an isolated run that silently used real data is the worst outcome
+            Console.Error.WriteLine($"error: invalid EDM_INSTANCE '{v}' (use lowercase letters, digits and underscore only)");
+            Environment.Exit(2);
+        }
+        return v;
+    }
+}
+
+public sealed class AppConfig
+{
+    public const int MaxConnectionsLimit = 64;
+    public const int MaxJobsLimit = 32;
+
+    // Every numeric setting normalizes itself on assignment, so Load, IPC, the CLI and the Settings window share one set of rules.
+    int _connections = 16, _maxJobs = 4, _speedLimit;
+    // never changed in place: a change builds a new dictionary and swaps it in, so job threads can read it without a lock
+    volatile Dictionary<string, int> _hostConnections = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Parallel connections per download (IDM default is 8, its max is 32).</summary>
+    public int Connections { get => _connections; set => _connections = Clamp(value); }
+
+    public string DownloadDir { get; set; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+
+    /// <summary>Per-host override, same idea as IDM's HKCU\Software\DownloadManager\MCN\&lt;host&gt;. Values below 1 are dropped.</summary>
+    /// <remarks>Read-only: change it with <see cref="Apply"/>, which swaps in a new copy.</remarks>
+    public IReadOnlyDictionary<string, int> HostConnections
+    {
+        get => _hostConnections;
+        set => _hostConnections = WithHosts(new(StringComparer.OrdinalIgnoreCase), value ?? new Dictionary<string, int>());
+    }
+
+    /// <summary>A copy of <paramref name="from"/> with the changes applied (n &lt;= 0 removes the host).</summary>
+    static Dictionary<string, int> WithHosts(Dictionary<string, int> from, IEnumerable<KeyValuePair<string, int>> changes)
+    {
+        var d = new Dictionary<string, int>(from, StringComparer.OrdinalIgnoreCase);
+        foreach (var (h, n) in changes) if (n > 0) d[h] = Clamp(n); else d.Remove(h);
+        return d;
+    }
+
+    /// <summary>How many downloads run at once; the rest wait in the queue.</summary>
+    public int MaxConcurrentJobs { get => _maxJobs; set => _maxJobs = Math.Clamp(value, 1, MaxJobsLimit); }
+
+    /// <summary>Global speed limit across all downloads in KB/s. 0 = unlimited.</summary>
+    public int SpeedLimitKBps { get => _speedLimit; set => _speedLimit = Math.Max(0, value); }
+
+    /// <summary>Set the saved file's modified time to the server's Last-Modified. Off by default.</summary>
+    public bool UseServerFileTime { get; set; }
+
+    /// <summary>Keep Windows from sleeping while a download is running. On by default.</summary>
+    public bool KeepAwake { get; set; } = true;
+
+    /// <summary>Path to ffmpeg.exe, used to merge separate audio and video. Empty = look next to edm.exe, then on PATH.</summary>
+    public string FfmpegPath { get; set; } = "";
+
+    /// <summary>Path to yt-dlp.exe, used to extract videos from pages (YouTube, Facebook, X ...). Empty = next to the exe, then PATH.</summary>
+    public string YtDlpPath { get; set; } = "";
+
+    /// <summary>Path to deno.exe, the JavaScript runtime yt-dlp uses to solve YouTube's player challenge. Empty = next to the exe, then PATH.</summary>
+    public string DenoPath { get; set; } = "";
+
+    /// <summary>Optional Netscape cookies.txt passed to yt-dlp for pages that need a login.</summary>
+    public string CookiesFile { get; set; } = "";
+
+    public int ConnectionsFor(string host) =>
+        Clamp(HostConnections.TryGetValue(host, out var n) ? n : Connections);
+
+    public static int Clamp(int n) => Math.Clamp(n, 1, MaxConnectionsLimit);
+
+    /// <summary>
+    /// Applies a settings change (the "setConfig" wire shape; absent keys stay as they are). The one place that maps
+    /// setting keys to fields, used by the engine for IPC and by the CLI for offline edits.
+    /// </summary>
+    public void Apply(System.Text.Json.Nodes.JsonObject change)
+    {
+        // validate everything first so a bad value leaves the config untouched
+        var dir = (string?)change["downloadDir"] is { Length: > 0 } d ? Path.GetFullPath(d) : null;
+        var ffmpeg = ExistingFileOrEmpty((string?)change["ffmpegPath"], "ffmpeg");
+        var ytdlp = ExistingFileOrEmpty((string?)change["ytdlpPath"], "yt-dlp");
+        var deno = ExistingFileOrEmpty((string?)change["denoPath"], "deno");
+        var cookies = ExistingFileOrEmpty((string?)change["cookiesFile"], "cookies file");
+        int? connections = (int?)change["connections"], speedLimit = (int?)change["speedLimitKBps"], maxJobs = (int?)change["maxConcurrentJobs"];
+        bool? keepAwake = (bool?)change["keepAwake"], serverFileTime = (bool?)change["useServerFileTime"];
+        var hosts = change["hostConnections"] is System.Text.Json.Nodes.JsonObject hc
+            ? WithHosts(_hostConnections, hc.Select(p => KeyValuePair.Create(p.Key, (int?)p.Value ?? 0)).ToList())
+            : null;
+
+        if (connections != null) Connections = connections.Value;
+        if (dir != null) DownloadDir = dir;
+        if (speedLimit != null) SpeedLimitKBps = speedLimit.Value;
+        if (maxJobs != null) MaxConcurrentJobs = maxJobs.Value;
+        if (keepAwake != null) KeepAwake = keepAwake.Value;
+        if (serverFileTime != null) UseServerFileTime = serverFileTime.Value;
+        if (ffmpeg != null) FfmpegPath = ffmpeg;
+        if (ytdlp != null) YtDlpPath = ytdlp;
+        if (deno != null) DenoPath = deno;
+        if (cookies != null) CookiesFile = cookies;
+        if (hosts != null) _hostConnections = hosts;
+    }
+
+    /// <summary>A setting that names a file: null = not given, "" = cleared (automatic or none), else the full path of a file that must exist.</summary>
+    static string? ExistingFileOrEmpty(string? path, string what)
+    {
+        if (path == null || path.Length == 0) return path;
+        var full = Path.GetFullPath(path);
+        return File.Exists(full) ? full : throw new ArgumentException($"{what} not found: {path}");
+    }
+
+    // ---- persistence ----
+    /// <summary>
+    /// %LOCALAPPDATA%\EDM: settings.json, the download list, the log and the tools. Everything lives here, not in Roaming:
+    /// it is machine-specific and the tools are large.
+    /// </summary>
+    public static string Dir =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EDM" + Instance.Suffix);
+
+    /// <summary>The "engine" section of <see cref="SettingsFile"/> in <paramref name="dir"/> (null = <see cref="Dir"/>).</summary>
+    public static AppConfig Load(string? dir = null) => SettingsFile.Read<AppConfig>("engine", dir);
+
+    /// <summary>Writes the "engine" section of settings.json in <paramref name="dir"/> (null = <see cref="Dir"/>). Throws when it cannot.</summary>
+    public void Save(string? dir = null) => SettingsFile.Write("engine", this, dir);
+}

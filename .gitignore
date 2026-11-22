@@ -1,0 +1,15 @@
+# Build output
+bin/
+obj/
+/app/
+
+# Visual Studio and Rider state
+.vs/
+*.user
+
+# Packaging output
+dist/
+
+# Benchmark output
+/bench/out/
+__pycache__/

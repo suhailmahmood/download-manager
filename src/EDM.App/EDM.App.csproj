@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Authors>Suhail Mahmood</Authors>
+    <Company>Suhail Labs</Company>
+    <Copyright>Copyright © 2026 Suhail Mahmood</Copyright>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>EasyDownloadManager</AssemblyName>
+    <AssemblyTitle>Easy Download Manager</AssemblyTitle>
+    <Product>Easy Download Manager</Product>
+    <RootNamespace>EDM.App</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <NoWarn>$(NoWarn);CA1416;WFO5001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="app.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="EDM.Downloads" />
+    <Using Include="EDM.Transfers" />
+    <Using Include="EDM.Extraction" />
+    <Using Include="EDM.ExternalTools" />
+    <Using Include="EDM.Ipc" />
+    <Using Include="EDM.Settings" />
+    <Using Include="EDM.Presentation" />
+    <Using Include="EDM.App.Windows" />
+    <Using Include="EDM.App.Controls" />
+    <Using Include="EDM.App.Theming" />
+    <Using Include="EDM.App.Models" />
+    <Using Include="EDM.App.Services" />
+    <Using Include="EDM.App.Diagnostics" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+    <ProjectReference Include="..\EDM.Core\EDM.Core.csproj" />
+  </ItemGroup>
+</Project>

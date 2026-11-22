@@ -1,0 +1,85 @@
+<Window x:Class="EDM.App.Windows.ProgressWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:EDM.App.Controls"
+        xmlns:settings="clr-namespace:EDM.Settings;assembly=Core"
+        Title="Downloading" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        Background="Transparent" WindowStartupLocation="CenterScreen">
+    <Window.TaskbarItemInfo>
+        <TaskbarItemInfo x:Name="Taskbar" />
+    </Window.TaskbarItemInfo>
+    <StackPanel Margin="24,22,24,22">
+        <TextBlock x:Name="NameText" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        <TextBox x:Name="UrlText" FontSize="12" IsReadOnly="True" app:SelectAllOnClick.Enabled="True" Padding="6,4" Margin="0,6,0,0" Foreground="{DynamicResource FgDimBrush}" />
+
+        <Grid Margin="0,12,0,0">
+            <TextBlock x:Name="PctText" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+            <TextBlock x:Name="StatusText" Foreground="{DynamicResource FgDimBrush}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+        </Grid>
+        <Border Style="{StaticResource Card}" Margin="0,2,0,0" CornerRadius="6" Padding="2">
+            <app:SegmentMap x:Name="Map" Height="18" />
+        </Border>
+
+        <TextBlock x:Name="ErrText" Foreground="{StaticResource ErrBrush}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
+
+        <Border x:Name="DetailsTopHost" Margin="0,14,0,0" HorizontalAlignment="Left" Visibility="Collapsed" />
+
+        <StackPanel x:Name="DetailsPanel" Visibility="Collapsed">
+            <Border Style="{StaticResource Card}" Margin="0,10,0,0" Padding="14,10">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Downloaded" Foreground="{DynamicResource FgDimBrush}" Margin="0,2,24,2" />
+                    <TextBlock x:Name="DoneText" Grid.Column="1" Margin="0,2" />
+                    <TextBlock Text="Speed" Grid.Row="1" Foreground="{DynamicResource FgDimBrush}" Margin="0,2,24,2" />
+                    <TextBlock x:Name="SpeedText" Grid.Row="1" Grid.Column="1" Margin="0,2" />
+                    <TextBlock x:Name="EtaLabel" Text="Time left" Grid.Row="2" Foreground="{DynamicResource FgDimBrush}" Margin="0,2,24,2" />
+                    <TextBlock x:Name="EtaText" Grid.Row="2" Grid.Column="1" Margin="0,2" />
+                    <TextBlock Text="Connections" Grid.Row="3" Foreground="{DynamicResource FgDimBrush}" Margin="0,2,24,2" />
+                    <TextBlock x:Name="ConnText" Grid.Row="3" Grid.Column="1" Margin="0,2" />
+                    <TextBlock Text="Saving to" Grid.Row="4" Foreground="{DynamicResource FgDimBrush}" Margin="0,2,24,2" />
+                    <TextBlock x:Name="PathText" Grid.Row="4" Grid.Column="1" Margin="0,2" Cursor="Hand" TextDecorations="Underline"
+                               TextTrimming="CharacterEllipsis" MouseLeftButtonUp="Folder_Click" />
+                </Grid>
+            </Border>
+
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Speed limit, this download (KB/s, 0 = none)" FontSize="11" Foreground="{DynamicResource FgFaintBrush}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Apply" Margin="6,0,0,0" Padding="12,5" Click="ApplyLimit_Click" />
+                        <app:NumberBox x:Name="LimitBox" Minimum="0" Maximum="9999999" MaxLength="7" Padding="8,6" />
+                    </DockPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Connections (resumes from checkpoint)" FontSize="11" Foreground="{DynamicResource FgFaintBrush}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Apply" Margin="6,0,0,0" Padding="12,5" Click="ApplyConn_Click" />
+                        <app:NumberBox x:Name="ConnBox" Minimum="1" Maximum="{Binding Source={x:Static settings:AppConfig.MaxConnectionsLimit}, Mode=OneTime}" MaxLength="4" Padding="8,6" />
+                    </DockPanel>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
+        <Grid Margin="0,14,0,0">
+            <Border x:Name="DetailsFooterHost" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <Button x:Name="DetailsBtn" Padding="10,6" Click="Details_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Details" Margin="0,0,8,0" />
+                        <TextBlock x:Name="DetailsChevron" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Text="&#xE70D;" />
+                    </StackPanel>
+                </Button>
+            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="PauseBtn" Content="Pause" Margin="0,0,8,0" Padding="16,6" Click="Pause_Click" />
+                <Button x:Name="CancelBtn" Content="Cancel" Margin="0,0,8,0" Padding="16,6" Click="Cancel_Click" />
+                <Button x:Name="OpenBtn" Content="Open" Margin="0,0,8,0" Padding="16,6" Click="Open_Click" Visibility="Collapsed" />
+                <Button x:Name="FolderBtn" Content="Open folder" Margin="0,0,8,0" Padding="16,6" Click="Folder_Click" Visibility="Collapsed" />
+                <Button x:Name="CloseBtn" Content="Hide" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Close_Click" />
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</Window>

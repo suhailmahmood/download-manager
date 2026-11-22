@@ -1,0 +1,20 @@
+<Window x:Class="EDM.App.Windows.ConfirmStartWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:EDM.App.Controls"
+        Title="Start download" Width="520" SizeToContent="Height" ResizeMode="NoResize"
+        ShowInTaskbar="True" Topmost="True" Background="Transparent" WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="24,22,24,22">
+        <TextBlock Text="Start this download?" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock x:Name="NameText" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource FgStrongBrush}" TextWrapping="Wrap" Margin="0,14,0,0" />
+        <TextBlock Text="From" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" />
+        <TextBox x:Name="UrlText" IsReadOnly="True" app:SelectAllOnClick.Enabled="True" FontSize="12" Padding="6,4" Foreground="{DynamicResource FgDimBrush}" />
+        <TextBlock Text="Save to" Style="{StaticResource FieldLabel}" Margin="0,12,0,4" />
+        <TextBlock x:Name="DirText" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+            <Button Content="Cancel" IsCancel="True" Margin="0,0,8,0" Padding="16,6" Click="Cancel_Click" />
+            <Button Content="Add paused" Margin="0,0,8,0" Padding="16,6" Click="Later_Click" />
+            <Button Content="Start" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Start_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>

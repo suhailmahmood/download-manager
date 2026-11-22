@@ -1,0 +1,179 @@
+<Window x:Class="EDM.App.Windows.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:EDM.App.Controls"
+        xmlns:settings="clr-namespace:EDM.Settings;assembly=Core"
+        Title="Settings" Width="620" Height="700" MinWidth="620" MinHeight="320" ResizeMode="NoResize"
+        Background="Transparent" WindowStartupLocation="CenterOwner">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <StackPanel Margin="26,16,26,0">
+            <WrapPanel x:Name="Tabs" HorizontalAlignment="Center">
+                <ToggleButton Content="Appearance" Tag="PageAppearance" IsChecked="True" Style="{StaticResource SegmentButton}" Click="Tab_Click" />
+                <ToggleButton Content="Downloads" Tag="PageDownloads" Style="{StaticResource SegmentButton}" Click="Tab_Click" />
+                <ToggleButton Content="Behavior" Tag="PageBehavior" Style="{StaticResource SegmentButton}" Click="Tab_Click" />
+                <ToggleButton Content="Tools" Tag="PageTools" Style="{StaticResource SegmentButton}" Click="Tab_Click" />
+                <ToggleButton Content="Data" Tag="PageData" Style="{StaticResource SegmentButton}" Click="Tab_Click" />
+            </WrapPanel>
+        </StackPanel>
+        <ScrollViewer x:Name="PageScroll" Grid.Row="1" Style="{StaticResource FloatingScrollViewer}" VerticalScrollBarVisibility="Auto" app:SmoothScroll.Disabled="True">
+            <StackPanel x:Name="PageHost" Margin="26,16,26,10">
+                <Border x:Name="PageAppearance" Style="{StaticResource Card}" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Theme" Foreground="{DynamicResource FgDimBrush}" Margin="0,0,0,6" />
+                        <WrapPanel x:Name="ColorModes" />
+
+                        <TextBlock Text="Window material" Foreground="{DynamicResource FgDimBrush}" Margin="0,14,0,6" />
+                        <WrapPanel x:Name="Modes" />
+                        <TextBlock x:Name="ModeNote" FontSize="12" Foreground="{DynamicResource FgFaintBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
+
+                        <TextBlock Text="Tint strength" Style="{StaticResource FieldLabel}" Margin="0,16,0,4" />
+                        <DockPanel>
+                            <TextBlock x:Name="TintPct" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center" />
+                            <Slider x:Name="TintSlider" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Tint_Changed" />
+                        </DockPanel>
+
+                        <TextBlock Text="Color" Foreground="{DynamicResource FgDimBrush}" Margin="0,14,0,6" />
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Right" Width="96" Margin="10,0,0,0" VerticalAlignment="Top">
+                                <TextBox x:Name="TintHex" app:Hex.Only="True" Padding="8,6" TextChanged="TintHex_Changed" ToolTip="#RRGGBB. Empty = system accent" />
+                                <TextBlock x:Name="TintHint" Text="System" IsHitTestVisible="False" Foreground="{DynamicResource FgFaintBrush}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            </Grid>
+                            <WrapPanel x:Name="TintSwatches" />
+                        </DockPanel>
+
+                        <TextBlock Text="Download list row size" Foreground="{DynamicResource FgDimBrush}" Margin="0,16,0,6" />
+                        <WrapPanel x:Name="DensityModes" />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="PageDownloads" Visibility="Collapsed" Style="{StaticResource Card}" Padding="16">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="Max connections per file" Style="{StaticResource FieldLabel}" />
+                                <app:NumberBox x:Name="ConnBox" Minimum="1" Maximum="{Binding Source={x:Static settings:AppConfig.MaxConnectionsLimit}, Mode=OneTime}" MaxLength="4" Padding="8,6" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="4,0,4,0">
+                                <TextBlock Text="Max concurrent downloads" Style="{StaticResource FieldLabel}" />
+                                <app:NumberBox x:Name="ParallelBox" Minimum="1" Maximum="{Binding Source={x:Static settings:AppConfig.MaxJobsLimit}, Mode=OneTime}" MaxLength="4" Padding="8,6" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="8,0,0,0">
+                                <TextBlock Text="Speed limit KB/s (0 = none)" Style="{StaticResource FieldLabel}" />
+                                <app:NumberBox x:Name="LimitBox" Minimum="0" Maximum="9999999" MaxLength="7" Padding="8,6" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="Download folder" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" />
+                        <DockPanel>
+                            <Button x:Name="DirBrowse" DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseDir_Click" />
+                            <TextBox x:Name="DirBox" Padding="8,6" app:PathInput.Kind="Folder" />
+                        </DockPanel>
+                        <TextBlock x:Name="DirNote" FontSize="12" Foreground="{DynamicResource FgFaintBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="PageBehavior" Visibility="Collapsed" Style="{StaticResource Card}" Padding="16">
+                    <StackPanel>
+                        <CheckBox x:Name="StartBox" Content="Start EDM with Windows" />
+                        <CheckBox x:Name="TrayBox" Margin="0,10,0,0" Content="Keep EDM running in the tray when window is closed" />
+                        <CheckBox x:Name="ConfirmBox" Content="Ask before starting a download from the browser" Margin="0,10,0,0" />
+                        <CheckBox x:Name="ProgBox" Content="Show download progress dialog" Margin="0,10,0,0" />
+                        <CheckBox x:Name="DoneWinBox" Content="Show download complete dialog" Margin="0,10,0,0" />
+                        <CheckBox x:Name="NotifyBox" Content="Show notification banner when a download fails" Margin="0,10,0,0" />
+                        <CheckBox x:Name="ClipBox" Content="Offer to download links found in the clipboard" Margin="0,10,0,0" />
+                        <CheckBox x:Name="AwakeBox" Content="Keep Windows awake while downloading" Margin="0,10,0,0" />
+                        <CheckBox x:Name="TimeBox" Content="Set file date to the server's Last-Modified" Margin="0,10,0,0" />
+                        <TextBlock Text="Delete key on selected downloads" Foreground="{DynamicResource FgDimBrush}" Margin="0,14,0,6" />
+                        <WrapPanel x:Name="DeleteModes" />
+                        <TextBlock FontSize="12" Foreground="{DynamicResource FgFaintBrush}" Margin="0,14,0,0" TextWrapping="Wrap"
+                                   Text="Browser extension: hold Alt while clicking a download link to let the browser download it instead of EDM. Change the key in the extension's popup." />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="PageTools" Visibility="Collapsed" Style="{StaticResource Card}" Padding="16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="ffmpeg" Foreground="{DynamicResource FgBrush}" FontWeight="SemiBold" />
+                            <TextBlock Text="merges separate audio and video" Foreground="{DynamicResource FgFaintBrush}" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <RadioButton x:Name="FfRadPath" GroupName="FfSrc" Content="Use from PATH" Margin="0,0,20,0" ToolTipService.ShowOnDisabled="True" />
+                            <RadioButton x:Name="FfRadLocal" GroupName="FfSrc" Content="Use local copy" Margin="0,0,20,0" />
+                            <RadioButton x:Name="FfRadOwn" GroupName="FfSrc" Content="Use EDM's own copy" />
+                        </StackPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <Button x:Name="FfBrowse" DockPanel.Dock="Right" Content="Locate…" Margin="8,0,0,0" Click="BrowseFfmpeg_Click" />
+                            <TextBox x:Name="FfPath" IsReadOnly="True" Padding="8,6" />
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <Button x:Name="FfGet" DockPanel.Dock="Right" Content="Download" Margin="8,0,0,0" Click="GetFfmpeg_Click" />
+                            <TextBlock x:Name="FfVer" FontSize="12" Foreground="{DynamicResource FgFaintBrush}" VerticalAlignment="Center" MinHeight="18" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock x:Name="FfNote" FontSize="12" Foreground="{DynamicResource FgFaintBrush}" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+                        <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                            <TextBlock Text="yt-dlp" Foreground="{DynamicResource FgBrush}" FontWeight="SemiBold" />
+                            <TextBlock Text="extracts videos from YouTube, Facebook, X" Foreground="{DynamicResource FgFaintBrush}" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <RadioButton x:Name="YtRadPath" GroupName="YtSrc" Content="Use from PATH" Margin="0,0,20,0" ToolTipService.ShowOnDisabled="True" />
+                            <RadioButton x:Name="YtRadLocal" GroupName="YtSrc" Content="Use local copy" Margin="0,0,20,0" />
+                            <RadioButton x:Name="YtRadOwn" GroupName="YtSrc" Content="Use EDM's own copy" />
+                        </StackPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <Button x:Name="YtBrowse" DockPanel.Dock="Right" Content="Locate…" Margin="8,0,0,0" Click="BrowseYt_Click" />
+                            <TextBox x:Name="YtPath" IsReadOnly="True" Padding="8,6" />
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <Button x:Name="YtGet" DockPanel.Dock="Right" Content="Download" Margin="8,0,0,0" Click="GetYt_Click" />
+                            <TextBlock x:Name="YtVer" FontSize="12" Foreground="{DynamicResource FgFaintBrush}" VerticalAlignment="Center" MinHeight="18" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock x:Name="YtNote" FontSize="12" Foreground="{DynamicResource FgFaintBrush}" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+                        <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                            <TextBlock Text="deno" Foreground="{DynamicResource FgBrush}" FontWeight="SemiBold" />
+                            <TextBlock Text="lets yt-dlp solve YouTube's player challenge; without it some YouTube videos may fail" Foreground="{DynamicResource FgFaintBrush}" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <RadioButton x:Name="DnRadPath" GroupName="DnSrc" Content="Use from PATH" Margin="0,0,20,0" ToolTipService.ShowOnDisabled="True" />
+                            <RadioButton x:Name="DnRadLocal" GroupName="DnSrc" Content="Use local copy" Margin="0,0,20,0" />
+                            <RadioButton x:Name="DnRadOwn" GroupName="DnSrc" Content="Use EDM's own copy" />
+                        </StackPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <Button x:Name="DnBrowse" DockPanel.Dock="Right" Content="Locate…" Margin="8,0,0,0" Click="BrowseDeno_Click" />
+                            <TextBox x:Name="DnPath" IsReadOnly="True" Padding="8,6" />
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <Button x:Name="DnGet" DockPanel.Dock="Right" Content="Download" Margin="8,0,0,0" Click="GetDeno_Click" />
+                            <TextBlock x:Name="DnVer" FontSize="12" Foreground="{DynamicResource FgFaintBrush}" VerticalAlignment="Center" MinHeight="18" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock x:Name="DnNote" FontSize="12" Foreground="{DynamicResource FgFaintBrush}" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+                        <CheckBox x:Name="AutoUpdateBox" Content="Update tools automatically (EDM copies only)" ToolTipService.ShowOnDisabled="True" Margin="0,12,0,0" Click="AutoUpdate_Click" />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="PageData" Visibility="Collapsed" Style="{StaticResource Card}" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Data folder" Foreground="{DynamicResource FgBrush}" FontWeight="SemiBold" />
+                        <DockPanel Margin="0,8,0,0">
+                            <Button DockPanel.Dock="Right" Content="Open folder" Margin="12,0,0,0" Click="OpenData_Click" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <TextBlock x:Name="DataPath" TextWrapping="Wrap" />
+                                <TextBlock Text="Contains your settings, download jobs, history and tools (yt-dlp, ffmpeg...)" FontSize="12" Foreground="{DynamicResource FgFaintBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Text="Browser extension" Foreground="{DynamicResource FgBrush}" FontWeight="SemiBold" Margin="0,20,0,0" />
+                        <DockPanel Margin="0,8,0,0">
+                            <Button x:Name="HostBtn" DockPanel.Dock="Right" Content="Register" Margin="12,0,0,0" Click="RegisterHost_Click" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <TextBlock x:Name="HostStatus" TextWrapping="Wrap" />
+                                <TextBlock FontSize="12" Foreground="{DynamicResource FgFaintBrush}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Text="Connects the EDM extension in Chrome, Edge and Firefox to EDM. If the extension fails to hand over downloads to EDM, register again." />
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="26,6,26,18">
+            <Button Content="Cancel" IsCancel="True" Margin="0,0,8,0" Padding="16,6" />
+            <Button Content="Save" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Save_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

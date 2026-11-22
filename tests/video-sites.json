@@ -1,0 +1,58 @@
+{
+  "_": "Shared by tests/EDM.Tests (PageInfo.VideoHosts, LooksLikeVideoPage) and tests/extension/background.test.mjs (extension/sites.js: VIDEO_PAGE, isVideoPage, isYouTubeVideoPage, PERMALINK). Adding a site means adding it here, to PageInfo.VideoHosts and to VIDEO_PAGE.",
+  "_checks": "The host and the extension judge differently on purpose. The host (LooksLikeVideoPage) checks only the host name: any page of a video site is worth handing to yt-dlp. The extension (VIDEO_PAGE) needs the path of one video, because it decides from a tab or link URL alone whether to offer the quality menu and whether to hand the page to the extractor ahead of the streams it sniffed. hostOnly lists pages of video sites that the host accepts and the extension does not.",
+  "sites": [
+    { "host": "youtube.com", "urls": ["https://www.youtube.com/watch?v=abc", "https://www.youtube.com/shorts/abc", "https://m.youtube.com/live/abc", "https://www.youtube.com/embed/abc"] },
+    { "host": "youtu.be", "urls": ["https://youtu.be/abc"] },
+    { "host": "facebook.com", "urls": ["https://www.facebook.com/watch/?v=1", "https://www.facebook.com/reel/1", "https://www.facebook.com/u/videos/1", "https://www.facebook.com/share/v/1"] },
+    { "host": "fb.watch", "urls": ["https://fb.watch/abc"] },
+    { "host": "x.com", "urls": ["https://x.com/u/status/1"] },
+    { "host": "twitter.com", "urls": ["https://twitter.com/u/status/1", "https://mobile.twitter.com/u/status/1"] },
+    { "host": "instagram.com", "urls": ["https://www.instagram.com/reel/abc/", "https://www.instagram.com/p/abc/"] },
+    { "host": "tiktok.com", "urls": ["https://www.tiktok.com/@u/video/1", "https://www.tiktok.com/t/abc"] },
+    { "host": "vimeo.com", "urls": ["https://vimeo.com/123", "https://player.vimeo.com/video/123"] },
+    { "host": "reddit.com", "urls": ["https://www.reddit.com/r/a/comments/1"] },
+    { "host": "dailymotion.com", "urls": ["https://www.dailymotion.com/video/x1"] },
+    { "host": "twitch.tv", "urls": ["https://www.twitch.tv/videos/1", "https://www.twitch.tv/u/clip/abc"] }
+  ],
+  "notVideo": [
+    "https://example.com/watch?v=1",
+    "https://notyoutube.com/watch?v=1",
+    "https://youtube.com.evil.example/watch?v=1",
+    "https://evil.example/youtu.be/abc",
+    "ftp-not-a-url",
+    ""
+  ],
+  "hostOnly": [
+    "https://www.youtube.com/",
+    "https://www.youtube.com/@channel",
+    "https://www.facebook.com/somepage",
+    "https://x.com/u",
+    "https://www.instagram.com/u/",
+    "https://www.tiktok.com/@u",
+    "https://vimeo.com/channels/staffpicks",
+    "https://www.reddit.com/r/a/",
+    "https://www.twitch.tv/u"
+  ],
+  "_permalinks": "Links the content script takes for a feed post's own video (PERMALINK); notPermalink are links next to a video that are not one.",
+  "permalinks": [
+    "https://www.facebook.com/reel/123456/",
+    "https://www.facebook.com/u/videos/123456/",
+    "https://www.facebook.com/watch/?v=123456",
+    "https://www.facebook.com/video.php?v=123456",
+    "https://www.facebook.com/u/posts/pfbid0abc",
+    "https://x.com/u/status/1",
+    "https://twitter.com/u/status/1/video/1",
+    "https://www.instagram.com/p/abc/",
+    "https://www.instagram.com/reel/abc/",
+    "https://www.instagram.com/tv/abc/"
+  ],
+  "notPermalink": [
+    "https://www.facebook.com/u/videos/",
+    "https://www.facebook.com/watch/hashtag/cats",
+    "https://www.facebook.com/reel/hashtag/?q=cats",
+    "https://www.facebook.com/u",
+    "https://x.com/u",
+    "https://www.instagram.com/u/"
+  ]
+}

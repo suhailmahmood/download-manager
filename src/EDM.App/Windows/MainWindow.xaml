@@ -1,0 +1,203 @@
+<Window x:Class="EDM.App.Windows.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:EDM.App.Controls"
+        xmlns:models="clr-namespace:EDM.App.Models"
+        Title="Easy Download Manager" Width="1000" Height="640" MinWidth="1000" MinHeight="420"
+        Background="Transparent" AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style x:Key="ItemContainer" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="{DynamicResource RowGap}" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Background="{DynamicResource CardBrush}" CornerRadius="10" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="{DynamicResource RowPad}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverBrush}" /></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardSelectedBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate DataType="{x:Type models:DownloadItem}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="{DynamicResource RowIcon}" Height="{DynamicResource RowIcon}" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="{DynamicResource RowIconFont}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" FontSize="{DynamicResource RowDetailSize}" Foreground="{DynamicResource FgDimBrush}" Margin="12,0,0,0" />
+                        <TextBlock Text="{Binding Name}" FontSize="{DynamicResource RowNameSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <ProgressBar Value="{Binding Fraction, Mode=OneWay}" Margin="{DynamicResource RowBarMargin}">
+                        <ProgressBar.Style>
+                            <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDone}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="Failed"><Setter Property="Foreground" Value="{StaticResource ErrBrush}" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="Paused"><Setter Property="Foreground" Value="{StaticResource WarnBrush}" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ProgressBar.Style>
+                    </ProgressBar>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding When}" ToolTip="{Binding WhenTip}" FontSize="{DynamicResource RowDetailSize}" Foreground="{DynamicResource FgFaintBrush}" Margin="12,0,0,0" />
+                        <TextBlock Text="{Binding Detail}" FontSize="{DynamicResource RowDetailSize}" Foreground="{DynamicResource FgDimBrush}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <Button Style="{StaticResource IconButton}" Content="&#xE769;" ToolTip="Pause" Click="ItemPause_Click"
+                            Visibility="{Binding CanPause, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource IconButton}" Content="&#xE768;" ToolTip="Resume" Click="ItemResume_Click"
+                            Visibility="{Binding CanResume, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource IconButton}" Content="&#xE8E5;" ToolTip="{Binding OpenTip}" Click="ItemOpen_Click"
+                            IsEnabled="{Binding CanOpen}" ToolTipService.ShowOnDisabled="True"
+                            Visibility="{Binding IsDone, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource IconButton}" Content="&#xE838;" ToolTip="{Binding FolderTip}" Click="ItemFolder_Click"
+                            IsEnabled="{Binding CanOpenFolder}" ToolTipService.ShowOnDisabled="True" />
+                    <Button Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Remove" Click="ItemX_Click" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- toolbar -->
+        <Grid Grid.Row="0" Margin="20,16,20,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource PrimaryButton}" Click="Add_Click" Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" Margin="0,1,8,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Add URL" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource PrimaryButton}" ToolTip="Download a numbered sequence or a list of URLs as one batch" Click="Batch_Click" Margin="0,0,10,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8FD;" FontFamily="{StaticResource IconFont}" Margin="0,1,8,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Batch" />
+                    </StackPanel>
+                </Button>
+                <Button Content="Pause all" Click="PauseAll_Click" Margin="0,0,8,0" />
+                <Button Content="Resume all" Click="ResumeAll_Click" Margin="0,0,8,0" />
+                <Button Content="Clear finished" Click="Clear_Click" Margin="0,0,8,0" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Grid Width="220" Margin="0,0,8,0">
+                    <TextBox x:Name="SearchBox" TextChanged="Search_Changed" Padding="10,7,28,7" />
+                    <TextBlock x:Name="SearchHint" Text="Search downloads" IsHitTestVisible="False" Foreground="{DynamicResource FgFaintBrush}" Margin="15,0,0,0" VerticalAlignment="Center" />
+                </Grid>
+                <Button Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="Settings" Click="Settings_Click" FontSize="17" />
+            </StackPanel>
+        </Grid>
+
+        <!-- clipboard banner -->
+        <Border x:Name="ClipBanner" Grid.Row="1" Visibility="Collapsed" Margin="20,0,20,10" Padding="14,10" CornerRadius="10"
+                Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Download" Style="{StaticResource PrimaryButton}" Padding="12,4" Click="ClipAdd_Click" Margin="0,0,8,0" />
+                    <Button Content="Dismiss" Padding="12,4" Click="ClipDismiss_Click" />
+                </StackPanel>
+                <TextBlock x:Name="ClipText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+            </DockPanel>
+        </Border>
+
+        <!-- filters -->
+        <DockPanel Grid.Row="2" Margin="20,0,20,10">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Sort:" Foreground="{DynamicResource FgDimBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox x:Name="SortBox" Width="130" Margin="0,0,18,0" SelectionChanged="Sort_Changed" />
+            <TextBlock Text="When all done:" Foreground="{DynamicResource FgDimBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox x:Name="AfterBox" Width="120" SelectionChanged="After_Changed" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <ComboBox x:Name="BatchBox" Width="210" Margin="0,0,6,0" Visibility="Collapsed" ToolTip="Show one batch only" SelectionChanged="Batch_Changed" />
+            <ToggleButton x:Name="FAll" Style="{StaticResource SegmentButton}" Tag="all" Click="Filter_Click" IsChecked="True" Content="All" />
+            <ToggleButton x:Name="FDone" Style="{StaticResource SegmentButton}" Tag="done" Click="Filter_Click" Content="Completed" />
+            <ToggleButton x:Name="FActive" Style="{StaticResource SegmentButton}" Tag="active" Click="Filter_Click" Content="Active" />
+            <ToggleButton x:Name="FStopped" Style="{StaticResource SegmentButton}" Tag="stopped" Click="Filter_Click" Content="Paused / failed" />
+          </StackPanel>
+        </DockPanel>
+
+        <!-- list -->
+        <Grid Grid.Row="3">
+            <ListBox x:Name="List" FocusVisualStyle="{x:Null}" Background="Transparent" BorderThickness="0" Margin="0" Padding="0"
+                     ItemContainerStyle="{StaticResource ItemContainer}" SelectionMode="Extended"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" MouseDoubleClick="ItemDetails_Click"
+                     KeyDown="List_KeyDown">
+                <ListBox.Template>
+                    <ControlTemplate TargetType="ListBox">
+                        <!-- scrollbar floats over the right margin, so cards keep the same 20px inset on both sides -->
+                        <ScrollViewer Style="{StaticResource FloatingScrollViewer}" Focusable="False" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
+                            <ScrollViewer.Resources>
+                                <!-- the list's bar is wider than the floating default -->
+                                <Style TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}">
+                                    <Setter Property="Width" Value="12" />
+                                </Style>
+                            </ScrollViewer.Resources>
+                            <ItemsPresenter />
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </ListBox.Template>
+                <ListBox.ContextMenu>
+                    <ContextMenu Opened="Menu_Opened">
+                        <MenuItem x:Name="MOpen" Header="Open" Click="ItemOpen_Click" />
+                        <MenuItem Header="Show in folder" Click="ItemFolder_Click" />
+                        <Separator />
+                        <MenuItem Header="Details..." Click="ItemDetails_Click" />
+                        <MenuItem x:Name="MPause" Header="Pause" Click="ItemPause_Click" />
+                        <MenuItem x:Name="MResume" Header="Resume" Click="ItemResume_Click" />
+                        <MenuItem Header="Copy link" Click="MenuCopy_Click" />
+                        <MenuItem Header="Re-download from scratch" Click="MenuRedo_Click" />
+                        <Separator />
+                        <MenuItem Header="Remove from list" Click="ItemRemove_Click" />
+                        <MenuItem Header="Remove and delete files" Click="MenuDelete_Click" />
+                    </ContextMenu>
+                </ListBox.ContextMenu>
+            </ListBox>
+            <StackPanel x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="54" Foreground="{DynamicResource FgFaintBrush}" HorizontalAlignment="Center" />
+                <TextBlock x:Name="EmptyTitle" Text="No downloads yet" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,4" HorizontalAlignment="Center" />
+                <TextBlock x:Name="EmptyHint" Text="Press Add URL, drop a link here, or send one from the browser extension." Foreground="{DynamicResource FgDimBrush}" HorizontalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- status bar -->
+        <Border Grid.Row="4" Style="{StaticResource Card}" Margin="20,8,20,14" Padding="14,8">
+            <DockPanel>
+                <Canvas x:Name="SparkBox" DockPanel.Dock="Right" Width="160" Height="26" ClipToBounds="True" VerticalAlignment="Center" ToolTip="Total download speed, last 60 seconds" Background="Transparent">
+                    <Polygon x:Name="SparkFill" Fill="{DynamicResource AccentSoftBrush}" />
+                    <Polyline x:Name="Spark" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6" StrokeLineJoin="Round" />
+                </Canvas>
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="{DynamicResource FgDimBrush}" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

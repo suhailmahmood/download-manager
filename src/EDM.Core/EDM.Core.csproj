@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Core</AssemblyName>
+    <RootNamespace>EDM</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="EDM.Diagnostics" />
+    <Using Include="EDM.Downloads" />
+    <Using Include="EDM.Transfers" />
+    <Using Include="EDM.Extraction" />
+    <Using Include="EDM.ExternalTools" />
+    <Using Include="EDM.Ipc" />
+    <Using Include="EDM.Settings" />
+    <Using Include="EDM.Presentation" />
+    <InternalsVisibleTo Include="EDM.Tests" />
+  </ItemGroup>
+</Project>
