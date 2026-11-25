@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     readonly DispatcherTimer _trim = new() { Interval = TimeSpan.FromSeconds(3) };
     readonly Queue<double> _speeds = new();
     DateTime _lastSample;
+    long _toolBytes;
     /// <summary>Filter, batch, search and sort, and the rules that follow from them; this window only renders it.</summary>
     readonly DownloadList _list = new() { Sort = UiSettings.Current.Sort };
     string? _clipUrl, _lastClip;
@@ -181,12 +182,16 @@ public partial class MainWindow : Window
         if (empty) (EmptyTitle.Text, EmptyHint.Text) = DownloadList.EmptyText(_items.Count > 0);
 
         StatusText.Text = DownloadList.Status(counts, _mgr.Config);
-        // one sample a second, so the 60 samples span the minute the graph's tooltip promises
+        // one sample a second, so the 60 samples span the minute the graph's tooltip promises; a tool download
+        // (ffmpeg, yt-dlp, deno) counts too, at its average speed since the last sample
         var now = DateTime.UtcNow;
         if (now - _lastSample >= TimeSpan.FromSeconds(1))
         {
+            var toolBytes = ToolInstaller.Received;
+            var toolSpeed = (toolBytes - _toolBytes) / (now - _lastSample).TotalSeconds;
             _lastSample = now;
-            _speeds.Enqueue(counts.Speed);
+            _toolBytes = toolBytes;
+            _speeds.Enqueue(counts.Speed + toolSpeed);
             while (_speeds.Count > 60) _speeds.Dequeue();
             DrawSpark();
         }

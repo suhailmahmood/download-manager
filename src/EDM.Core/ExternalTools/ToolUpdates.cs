@@ -7,8 +7,8 @@ namespace EDM.ExternalTools;
 /// </summary>
 public sealed class ToolUpdates
 {
-    /// <summary>On, off, or null when never set: the first tool the user sets up turns it on.</summary>
-    public bool? Auto { get; set; }
+    /// <summary>Keep EDM's own copies current. On by default.</summary>
+    public bool Auto { get; set; } = true;
 
     /// <summary>Tool name to the local date of an automatic update the Tools tab has not shown yet.</summary>
     public Dictionary<string, DateTime> PendingNotices { get; set; } = new();

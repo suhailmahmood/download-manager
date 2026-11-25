@@ -154,9 +154,10 @@ try {
   await part("the video moving away", async () => {
     await move(300, 250);
     check("the button is shown before the video moves away", (await buttonState())?.shown);
-    await pc.evalJs(`document.getElementById("v").style.top = "-423px"; 1`);
-    await sleep(600);
-    check("the button hides when only a sliver of the video is on-screen", (await buttonState())?.shown === false);
+    await pc.evalJs(`document.getElementById("v").style.top = "-340px"; 1`); // 20 px of the 360 px video stay on-screen
+    // the button follows its video once per animation frame, and a window on a busy machine can go a while without one
+    await pc.evalJs(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))`);
+    check("the button hides when only a sliver of the video is on-screen", (await buttonState())?.shown === false, JSON.stringify(await buttonState()));
     await pc.evalJs(`document.getElementById("v").style.top = "100px"; 1`);
   });
 

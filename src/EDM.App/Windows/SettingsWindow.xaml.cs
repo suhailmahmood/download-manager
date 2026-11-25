@@ -9,7 +9,7 @@ namespace EDM.App.Windows;
 public partial class SettingsWindow : Window
 {
     readonly DownloadManager _mgr;
-    /// <summary>The engine settings being edited: folder check, tool warnings and the save go through it.</summary>
+    /// <summary>The engine settings being edited: the folder check and the save go through it.</summary>
     readonly SettingsDraft _draft;
     readonly AutoUpdateToggle _autoUpdate;
     /// <summary>The look is previewed live on the app's settings and put back on close unless saved.</summary>
@@ -95,7 +95,7 @@ public partial class SettingsWindow : Window
         ToolAutoUpdate.ProgressChanged += AutoProgressChanged;
         Closed += (_, _) => { _toolCts.Cancel(); ToolAutoUpdate.InstallingChanged -= AutoInstallChanged; ToolAutoUpdate.ProgressChanged -= AutoProgressChanged; };
         foreach (var t in new[] { Ff, Yt, Dn })
-            foreach (var r in new[] { t.RadPath, t.RadLocal, t.RadOwn }) r.Click += (_, _) => UpdateTools(t);
+            foreach (var r in new[] { t.RadPath, t.RadLocal, t.RadOwn }) r.Click += (_, _) => { t.ReadSource(); t.Done = null; UpdateTools(t); };
         DirBox.TextChanged += (_, _) => UpdateDirNote();
         UpdateDirNote();
         _loading = false;
@@ -262,7 +262,7 @@ public partial class SettingsWindow : Window
     {
         var page = (string)((ToggleButton)s).Tag;
         foreach (ToggleButton t in Tabs.Children) t.IsChecked = (string)t.Tag == page;
-        foreach (var name in new[] { "PageAppearance", "PageDownloads", "PageBehavior", "PageTools", "PageData" })
+        foreach (var name in new[] { "PageAppearance", "PageDownloads", "PageBehavior", "PageTools", "PageAdvanced" })
             ((UIElement)FindName(name)).Visibility = name == page ? Visibility.Visible : Visibility.Collapsed;
         PageScroll.ScrollToTop();
         FitToPage(true);
@@ -316,10 +316,7 @@ public partial class SettingsWindow : Window
         _draft.SpeedLimitKBps = LimitBox.Text;
         _draft.UseServerFileTime = TimeBox.IsChecked == true;
         _draft.KeepAwake = AwakeBox.IsChecked == true;
-        foreach (var t in new[] { Ff, Yt, Dn }) t.ReadSource();
 
-        var warns = _draft.ToolWarnings();
-        if (warns.Count > 0 && !DialogWindow.Ask(this, "Check tools", string.Join("\n\n", warns), "Save anyway", "Cancel")) return;
         try { _draft.Commit(_mgr); }
         catch (Exception ex) { DialogWindow.Info(this, "Settings could not be saved", ex.Message); return; }
 

@@ -20,7 +20,7 @@ public interface IYtDlp
     Task<string?> VersionAsync(CancellationToken ct);
 }
 
-/// <summary>Runs yt-dlp (<see cref="AppConfig.YtDlpPath"/>, next to the exe, or on PATH) as a hidden process.</summary>
+/// <summary>Runs yt-dlp (<see cref="AppConfig.YtDlpPath"/>, else the copy on PATH) as a hidden process.</summary>
 public sealed class YtDlpProcess : IYtDlp
 {
     readonly AppConfig _cfg;

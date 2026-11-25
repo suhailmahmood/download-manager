@@ -19,9 +19,10 @@ public static class Program
         edm config dir <path>               default download folder
         edm config limit <KB/s>             global speed limit, 0 = unlimited
         edm config jobs <1-32>              downloads running at once
-        edm config ffmpeg <path|auto>       ffmpeg.exe used to merge separate audio and video
-        edm config ytdlp <path|auto>        yt-dlp.exe used by "page"
-        edm config deno <path|auto>         deno.exe, the JavaScript runtime yt-dlp uses for YouTube
+        edm config ffmpeg <file|path|own>   ffmpeg.exe used to merge separate audio and video
+        edm config ytdlp <file|path|own>    yt-dlp.exe used by "page"
+        edm config deno <file|path|own>     deno.exe, the JavaScript runtime yt-dlp uses for YouTube
+                                            (path = the copy on PATH, own = EDM's own copy, downloaded by the app)
         edm config cookies <file|none>      cookies.txt for pages that need a login
         edm config host <host> <N|0>        per-host connection override (0 = remove)
         edm serve                           run the background engine (the extension starts it automatically)
@@ -215,9 +216,9 @@ public static class Program
                 case "limit": change["speedLimitKBps"] = Int(a[1]); break;
                 case "jobs": change["maxConcurrentJobs"] = Int(a[1]); break;
                 // existence is checked by AppConfig.Apply (in the engine or here); paths are made absolute here because they are relative to this shell
-                case "ffmpeg": change["ffmpegPath"] = a[1] == "auto" ? "" : Path.GetFullPath(a[1]); break;
-                case "ytdlp": change["ytdlpPath"] = a[1] == "auto" ? "" : Path.GetFullPath(a[1]); break;
-                case "deno": change["denoPath"] = a[1] == "auto" ? "" : Path.GetFullPath(a[1]); break;
+                case "ffmpeg": change["ffmpegPath"] = ToolSetting(a[1], ToolInstaller.FfmpegExe); break;
+                case "ytdlp": change["ytdlpPath"] = ToolSetting(a[1], ToolInstaller.YtDlpExe); break;
+                case "deno": change["denoPath"] = ToolSetting(a[1], ToolInstaller.DenoExe); break;
                 case "cookies": change["cookiesFile"] = a[1] == "none" ? "" : Path.GetFullPath(a[1]); break;
                 case "host":
                     if (a.Length < 3) throw new ArgumentException("host <name> <N>");
@@ -237,13 +238,22 @@ public static class Program
         Console.WriteLine($"dir         = {cfg.DownloadDir}");
         Console.WriteLine($"limit       = {(cfg.SpeedLimitKBps == 0 ? "none" : cfg.SpeedLimitKBps + " KB/s")}");
         Console.WriteLine($"jobs        = {cfg.MaxConcurrentJobs}");
-        Console.WriteLine($"ytdlp       = {(string.IsNullOrEmpty(cfg.YtDlpPath) ? "(auto: next to edm.exe, then PATH)" : cfg.YtDlpPath)}");
+        Console.WriteLine($"ytdlp       = {ShowTool(cfg.YtDlpPath, ToolInstaller.YtDlpExe)}");
         Console.WriteLine($"cookies     = {(string.IsNullOrEmpty(cfg.CookiesFile) ? "(none)" : cfg.CookiesFile)}");
-        Console.WriteLine($"deno        = {(string.IsNullOrEmpty(cfg.DenoPath) ? "(auto: next to edm.exe, then PATH)" : cfg.DenoPath)}");
-        Console.WriteLine($"ffmpeg      = {(string.IsNullOrEmpty(cfg.FfmpegPath) ? "(auto: next to edm.exe, then PATH)" : cfg.FfmpegPath)}");
+        Console.WriteLine($"deno        = {ShowTool(cfg.DenoPath, ToolInstaller.DenoExe)}");
+        Console.WriteLine($"ffmpeg      = {ShowTool(cfg.FfmpegPath, ToolInstaller.FfmpegExe)}");
         foreach (var (h, n) in cfg.HostConnections) Console.WriteLine($"host {h} = {n}");
         return 0;
     }
+
+    /// <summary>A tool setting from the command line: "path" is saved as empty (the copy on PATH), "own" as EDM's own copy, anything else as a full file path.</summary>
+    static string ToolSetting(string value, string own) =>
+        value == "path" ? "" : value == "own" ? own : Path.GetFullPath(value);
+
+    static string ShowTool(string configured, string own) =>
+        configured.Length == 0 ? "(the copy on PATH)"
+        : string.Equals(configured, own, StringComparison.OrdinalIgnoreCase) ? $"{configured} (EDM's own copy{(File.Exists(own) ? "" : ", not downloaded yet")})"
+        : configured;
 
     // --------------------------------------------------------- native messaging
     /// <summary>Firefox runs the host as: edm.exe &lt;host manifest path&gt; &lt;add-on id&gt;.</summary>

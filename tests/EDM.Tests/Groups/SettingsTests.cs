@@ -80,14 +80,14 @@ static class SettingsTests
                 File.Exists(bad) && File.ReadAllText(bad) == "not json at all" && AppConfig.Load(dir).Connections == 9);
         }
 
-        // settings draft: folder check, tool warnings, commit through ChangeConfig into the manager's own data folder
+        // settings draft: folder check, which tool choices are saved, commit through ChangeConfig into the manager's own data folder
         {
             var dir = test.Dir("draft");
             var dataDir = Path.Combine(dir, "data");
             var own = Path.Combine(dir, "own", "t.exe"); Directory.CreateDirectory(Path.GetDirectoryName(own)!);
             var found = Path.Combine(dir, "found.exe"); File.WriteAllText(found, "x");
             ManagedTool Mk(string name, string? onPath = null) => new(name, name + ".exe", own,
-                _ => Task.FromResult<string?>(null), _ => Task.FromResult("1"), (_, _, t) => Task.FromResult(t!), _ => onPath, _ => null);
+                _ => Task.FromResult<string?>(null), _ => Task.FromResult("1"), (_, _, t) => Task.FromResult(t!), _ => onPath);
 
             string? Err(string text) => SettingsDraft.CheckDir(text, out _);
             var noDrive = Enumerable.Range('D', 23).Select(ch => $"{(char)ch}:\\").FirstOrDefault(r => !Directory.Exists(r));
@@ -99,17 +99,14 @@ static class SettingsTests
                 SettingsDraft.CheckTargetDir("  ", out var none) == null && none == "" && SettingsDraft.CheckTargetDir("rel\\x", out _) != null
                 && SettingsDraft.CheckTargetDir(" " + dir + " ", out var same) == null && same == dir);
 
-            var start = new AppConfig { FfmpegPath = found, Connections = 4 };
+            var gone = Path.Combine(dir, "gone.exe");
+            var start = new AppConfig { FfmpegPath = found, YtDlpPath = "", DenoPath = gone, Connections = 4 };
             using var mgr = new DownloadManager(start, dataDir);
             var draft = new SettingsDraft(mgr.Config, Mk("ff", onPath: found), Mk("yt", onPath: found), Mk("dn"));
-            test.Check("draft: starts from the config", draft.Connections == "4" && draft.Ffmpeg.Source == ToolSource.Local && draft.YtDlp.Source == ToolSource.Path && draft.Deno.Source == ToolSource.None);
+            test.Check("draft: starts from the config", draft.Connections == "4" && draft.Ffmpeg.Source == ToolSource.Local && draft.YtDlp.Source == ToolSource.Path && draft.Deno.Source == ToolSource.Local);
             draft.DownloadDir = Path.Combine(dir, "new");
             test.Check("draft: a folder still to be created gets a hint, not an error", draft.DirNote() is { Error: false, Text.Length: > 0 });
-            var warns = draft.ToolWarnings();
-            test.Check("draft: a tool with no copy warns what will not work", warns.Count == 1 && warns[0].StartsWith("dn: No copy is selected") && warns[0].Contains("Some YouTube videos may not work"), string.Join(" / ", warns));
-            draft.Ffmpeg.LocalPath = Path.Combine(dir, "missing.exe");
-            warns = draft.ToolWarnings();
-            test.Check("draft: a broken choice with a working alternative is discarded, and says so", warns.Any(w => w == "ff: That file does not exist. Your change to ff will be discarded."), string.Join(" / ", warns));
+            draft.Ffmpeg.LocalPath = Path.Combine(dir, "missing.exe"); // a local choice with no file: Save keeps the setting from before
 
             draft.DownloadDir = "relative";
             string? refused = null;
@@ -124,62 +121,69 @@ static class SettingsTests
                 && mgr.Config.DownloadDir == Path.Combine(dir, "new") && mgr.Limiter.BytesPerSecond == 250 * 1024);
             test.Check("draft: commit saves settings.json in the manager's data folder", saved.Connections == 12 && saved.SpeedLimitKBps == 250 && saved.UseServerFileTime && !saved.KeepAwake
                 && saved.DownloadDir == Path.Combine(dir, "new"));
-            test.Check("draft: tools with no file keep the saved setting, a working choice is saved", saved.FfmpegPath == found && saved.YtDlpPath == "" && saved.DenoPath == "", $"{saved.FfmpegPath}|{saved.YtDlpPath}|{saved.DenoPath}");
+            test.Check("draft: local choices with no file keep the saved setting, a working choice is saved", saved.FfmpegPath == found && saved.YtDlpPath == "" && saved.DenoPath == gone, $"{saved.FfmpegPath}|{saved.YtDlpPath}|{saved.DenoPath}");
+
+            // the config accepts only EDM's real tools folder as a path whose file may be missing
+            var realDn = new ManagedTool("dn", "dn.exe", ToolInstaller.DenoExe,
+                _ => Task.FromResult<string?>(null), _ => Task.FromResult("1"), (_, _, t) => Task.FromResult(t!), _ => null);
+            draft = new SettingsDraft(mgr.Config, Mk("ff", onPath: found), Mk("yt", onPath: found), realDn);
+            draft.Deno.Source = ToolSource.Own; // not downloaded yet, or already there on a machine that uses EDM: saved either way
+            draft.Commit(mgr);
+            test.Check("draft: EDM's copy not downloaded yet is saved, to be downloaded", AppConfig.Load(dataDir).DenoPath == ToolInstaller.DenoExe);
+            string? refusedOther = null;
+            try { new AppConfig().Apply(new System.Text.Json.Nodes.JsonObject { ["denoPath"] = own }); } catch (ArgumentException ex) { refusedOther = ex.Message; }
+            test.Check("config: any other missing tool path is still refused", refusedOther != null);
         }
     }
 
     [Group("settings: auto-update box")]
     static async Task AutoBox(TestContext test)
     {
-        // the "update tools automatically" box: usable only with a tool on EDM's own copy; the first tool set up turns a never-set box on
+        // the "update tools automatically" box: usable only with a tool on EDM's own copy, which keeps the saved setting as it was
         {
             var dir = test.Dir("auto-toggle");
             var ownFf = Path.Combine(dir, "ff.exe"); var ownYt = Path.Combine(dir, "yt.exe"); var ownDn = Path.Combine(dir, "dn.exe");
             File.WriteAllText(ownYt, "x");
             ManagedTool Mk(string name, string own) => new(name, name + ".exe", own,
-                _ => Task.FromResult<string?>(null), _ => Task.FromResult("1"), (_, _, t) => Task.FromResult(t!), _ => null, _ => null);
-            SettingsDraft Draft(string yt = "") => new(new AppConfig { YtDlpPath = yt }, Mk("ff", ownFf), Mk("yt", ownYt), Mk("dn", ownDn));
+                _ => Task.FromResult<string?>(null), _ => Task.FromResult("1"), (_, _, t) => Task.FromResult(t!), _ => null);
+            // every tool on a local copy unless given
+            const string Elsewhere = @"C:\elsewhere\tool.exe";
+            SettingsDraft Draft(string ff = Elsewhere, string yt = Elsewhere) =>
+                new(new AppConfig { FfmpegPath = ff, YtDlpPath = yt, DenoPath = Elsewhere }, Mk("ff", ownFf), Mk("yt", ownYt), Mk("dn", ownDn));
 
-            // yt's own copy is on disk, so an empty path picks it: the box is usable and keeps what was saved
-            const string Elsewhere = @"C:\elsewhere\yt.exe";
-            var d = Draft(Elsewhere);
-            var box = new AutoUpdateToggle(d, null);
+            var d = Draft();
+            var box = new AutoUpdateToggle(d, true);
             test.Check("auto box: no tool on EDM's own copy, the box is off and unusable", !box.Enabled && !box.Checked);
-            test.Check("auto box: saving with no tool on EDM's own copy keeps a never-set setting never set", box.Save() == (null, false));
-            test.Check("auto box: a setting that was on is saved off when no tool is on EDM's own copy", new AutoUpdateToggle(Draft(Elsewhere), true).Save() == (false, false));
+            test.Check("auto box: saving with no tool on EDM's own copy keeps the setting as it was, without a check", box.Save() == (true, false));
 
-            d = Draft(Elsewhere);
-            box = new AutoUpdateToggle(d, null);
+            d = Draft();
+            box = new AutoUpdateToggle(d, true);
             d.YtDlp.Source = ToolSource.Own;
-            test.Check("auto box: switching a tool to EDM's own copy makes it usable, still showing the saved value", box.Enabled && !box.Checked);
-            test.Check("auto box: Save of a never-set box with a tool switched to EDM's copy turns it on and checks now", box.Save() == (true, true));
+            test.Check("auto box: switching a tool to EDM's own copy makes it usable, showing the saved value", box.Enabled && box.Checked);
+            test.Check("auto box: Save with a tool switched to EDM's copy checks now", box.Save() == (true, true));
 
-            d = Draft(Elsewhere);
-            box = new AutoUpdateToggle(d, null);
+            d = Draft();
+            box = new AutoUpdateToggle(d, true);
+            d.YtDlp.Source = ToolSource.Own;
             box.Click(false);
-            d.YtDlp.Source = ToolSource.Own;
-            test.Check("auto box: a click in this window wins over a tool being set up", box.Save() == (false, false));
+            test.Check("auto box: turned off in this window, a switched tool whose copy exists is not checked", box.Save() == (false, false));
 
-            d = Draft(Elsewhere);
-            box = new AutoUpdateToggle(d, false);
-            d.YtDlp.Source = ToolSource.Own;
-            box.ToolSetUp();
-            test.Check("auto box: a setting the user turned off stays off when a tool is set up", !box.Checked && box.Save() == (false, false));
-
-            d = Draft(ownYt);
+            d = Draft(yt: ownYt);
             box = new AutoUpdateToggle(d, true);
             test.Check("auto box: on, with nothing switched, saves on without a check", box.Checked && box.Save() == (true, false));
-            d = Draft(ownYt);
+            d = Draft(yt: ownYt);
             box = new AutoUpdateToggle(d, false);
+            test.Check("auto box: a setting saved off shows off", box.Enabled && !box.Checked);
             box.Click(true);
             test.Check("auto box: turned on in this window checks now", box.Save() == (true, true));
 
             d = Draft();
-            d.Ffmpeg.Source = ToolSource.Own; // its own copy is not downloaded: not a tool set up
-            box = new AutoUpdateToggle(d, null);
-            test.Check("auto box: a tool on EDM's copy without the file does not turn a never-set box on", box.Save() == (null, false));
-            box.ToolSetUp();
-            test.Check("auto box: a copy downloaded in the window turns a never-set box on", box.Checked && box.Save() == (true, true));
+            box = new AutoUpdateToggle(d, false);
+            d.Ffmpeg.Source = ToolSource.Own; // its own copy is not downloaded: Save has it downloaded
+            test.Check("auto box: with the box off, a tool switched to an EDM copy still to be downloaded checks now", box.Save() == (false, true));
+            d = Draft(ff: ownFf);
+            box = new AutoUpdateToggle(d, false);
+            test.Check("auto box: an EDM copy still missing at Save is downloaded now, even with nothing changed", box.Save() == (false, true));
         }
     }
 }

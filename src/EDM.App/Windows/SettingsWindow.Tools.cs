@@ -18,9 +18,12 @@ public partial class SettingsWindow
         public required Button Browse;
         public int Gen;
         public bool UpToDate;
+        /// <summary>What the last install from this window said ("Updated successfully..."), kept through later refreshes until the source changes.</summary>
+        public string? Done;
 
-        /// <summary>Takes the source from the radio buttons (the user clicked one).</summary>
-        public void ReadSource() => Tool.Source = RadPath.IsChecked == true ? ToolSource.Path : RadLocal.IsChecked == true ? ToolSource.Local : RadOwn.IsChecked == true ? ToolSource.Own : ToolSource.None;
+        /// <summary>Takes the source from the radio buttons. Only when the user clicks one: everywhere else the tool's source is
+        /// what the rows show, since an install can change it (a download for a local choice with no file switches to EDM's own copy).</summary>
+        public void ReadSource() => Tool.Source = RadPath.IsChecked == true ? ToolSource.Path : RadLocal.IsChecked == true ? ToolSource.Local : ToolSource.Own;
 
         /// <summary>Shows the tool's source in the radio buttons.</summary>
         public void ShowSource()
@@ -54,24 +57,27 @@ public partial class SettingsWindow
         foreach (var t in new[] { Ff, Yt, Dn })
         {
             if (only != null && only != t) continue;
-            t.ReadSource();
             var onPath = t.Tool.OnPath;
-            t.RadPath.IsEnabled = onPath != null;
+            // the source cannot change while the tool is being installed: the install goes where the source pointed
+            var installing = ToolAutoUpdate.IsInstalling(t.Tool.Name);
+            t.RadPath.IsEnabled = onPath != null && !installing;
+            t.RadLocal.IsEnabled = t.RadOwn.IsEnabled = !installing;
             t.RadPath.ToolTip = onPath != null ? $"Use {t.Tool.Exe} from PATH" : $"{t.Tool.Exe} not found on PATH";
             t.Tool.FixSource(); t.ShowSource();
-            t.Browse.IsEnabled = t.Tool.Source == ToolSource.Local;
+            t.Browse.IsEnabled = t.Tool.Source == ToolSource.Local && !installing;
             t.PathBox.Text = t.Tool.DisplayPath;
-            SetToolNote(t.Note, "", false);
+            SetToolNote(t.Note, t.Tool.Source == ToolSource.Own && t.Tool.Effective == null && !installing
+                ? "Downloads when you press Save, or now with Download" : "", false);
             t.Get.Content = t.Tool.Effective != null ? "Update" : "Download";
             t.Get.IsEnabled = GetAllowed(t);
-            _ = ShowVersionAsync(t, upToDateText ?? "Up to date");
+            _ = ShowVersionAsync(t, upToDateText ?? t.Done ?? "Up to date");
         }
         SyncAutoUpdate();
     }
 
-    /// <summary>The Download/Update button is never usable for a local copy (the user manages it), nor while this window or the
-    /// automatic update is installing, nor when already current.</summary>
-    bool GetAllowed(ToolRow t) => !_toolBusy && ToolAutoUpdate.Installing == null && t.Tool.Source != ToolSource.Local && !t.UpToDate;
+    /// <summary>The Download/Update button is never usable for a local copy (the user manages it), nor while that tool is being
+    /// installed, nor when already current.</summary>
+    bool GetAllowed(ToolRow t) => !ToolAutoUpdate.IsInstalling(t.Tool.Name) && t.Tool.Source != ToolSource.Local && !t.UpToDate;
 
     readonly CancellationTokenSource _toolCts = new();
     /// <summary>Automatic updates not yet seen when this window opened; shown on the version lines, and marked seen once the Tools tab is opened.</summary>
@@ -89,51 +95,66 @@ public partial class SettingsWindow
         AutoUpdateBox.IsChecked = _autoUpdate.Checked;
         AutoUpdateBox.ToolTip = AutoUpdateBox.IsEnabled ? null : "Select \"Use EDM's own copy\" for a tool to keep it updated automatically.";
     }
-    bool _toolBusy;
 
-    /// <summary>"Current X version: A · Latest: B · Update available". Red when behind; the Update button is off when current.</summary>
+    /// <summary>
+    /// "Version: A · Update available · Latest B", or the progress of an install running now. Red when behind, when the last
+    /// install failed (the reason is added), or for a local choice with no file; the Update button is off when current.
+    /// </summary>
     async Task ShowVersionAsync(ToolRow t, string upToDateText)
     {
         var mine = ++t.Gen;
         var path = t.Tool.Effective;
         t.Ver.SetResourceReference(TextBlock.ForegroundProperty, "FgFaintBrush");
-        if (t.Tool.Source == ToolSource.Own && ToolAutoUpdate.Installing == t.Tool.Name) { t.Ver.Text = AutoProgressText; return; }
+        t.Ver.ToolTip = null;
+        if (ToolAutoUpdate.IsInstalling(t.Tool.Name)) { t.Ver.Text = ProgressText(t); return; }
         t.Ver.Text = "Checking version…";
         ToolVersion v;
         try { v = await t.Tool.CheckAsync(_toolCts.Token); } catch (OperationCanceledException) { return; }
         if (t.Gen != mine) return;
+        var error = ToolAutoUpdate.ErrorOf(t.Tool.Name);
+        string text;
         if (path == null)
         {
-            t.UpToDate = false; t.Get.IsEnabled = GetAllowed(t);
-            t.Ver.Text = t.Tool.MissingStatus;
-            return;
+            t.UpToDate = false;
+            text = error != null ? $"Could not download {t.Tool.Name}: {error}" : t.Tool.MissingStatus;
         }
-        var shown = v.Have ?? "unknown";
-        if (v.Newest == null) { t.Ver.Text = $"Version: {shown}"; t.Get.IsEnabled = GetAllowed(t); return; }
-        t.UpToDate = v.UpToDate;
+        else
+        {
+            var shown = v.Have ?? "unknown";
+            t.UpToDate = v.UpToDate;
+            if (t.UpToDate && upToDateText == "Up to date" && _autoUpdated.TryGetValue(t.Tool.Name, out var day)) upToDateText = ToolUpdates.Label(day);
+            text = $"Version: {shown}" + (v.Behind ? $" · Update available · Latest {v.Newest}" : t.UpToDate ? $" · {upToDateText}" : "");
+            if (error != null && !t.UpToDate) text += $" · Could not update: {error}";
+            else error = null; // an update that failed earlier no longer matters once current
+        }
         t.Get.IsEnabled = GetAllowed(t);
-        if (t.UpToDate && upToDateText == "Up to date" && _autoUpdated.TryGetValue(t.Tool.Name, out var day)) upToDateText = ToolUpdates.Label(day);
-        t.Ver.Text = $"Version: {shown}" + (v.Behind ? $" · Update available · Latest {v.Newest}" : t.UpToDate ? $" · {upToDateText}" : "");
-        if (v.Behind) t.Ver.SetResourceReference(TextBlock.ForegroundProperty, "ErrBrush");
+        t.Ver.Text = text;
+        if (error != null) t.Ver.ToolTip = text;
+        var unsaved = path == null && t.Tool.Source == ToolSource.Local; // a local choice with no file is not saved
+        if (v.Behind || error != null || unsaved) t.Ver.SetResourceReference(TextBlock.ForegroundProperty, "ErrBrush");
     }
 
-    /// <summary>The automatic update started or finished: the buttons follow, and a finished update shows on its version line.</summary>
+    /// <summary>An install started or finished: the rows follow, and a finished update shows on its version line.</summary>
     void AutoInstallChanged()
     {
-        if (ToolAutoUpdate.Installing == null)
-        {
-            foreach (var (name, day) in ToolUpdates.Current.PendingNotices) _autoUpdated[name] = day;
-            if (PageTools.Visibility == Visibility.Visible) MarkAutoUpdatesSeen();
-        }
-        if (!_toolBusy) UpdateTools(); // while this window installs, its own finish refreshes the rows
+        foreach (var (name, day) in ToolUpdates.Current.PendingNotices) _autoUpdated[name] = day;
+        if (PageTools.Visibility == Visibility.Visible) MarkAutoUpdatesSeen();
+        UpdateTools();
     }
 
-    static string AutoProgressText => ToolAutoUpdate.Paused ? $"Paused · {ToolAutoUpdate.Percent}%" : $"Updating automatically… {ToolAutoUpdate.Percent}%";
+    static string ProgressText(ToolRow t)
+    {
+        var name = t.Tool.Name;
+        var percent = ToolAutoUpdate.PercentOf(name);
+        var missing = t.Tool.Effective == null;
+        return ToolAutoUpdate.IsPaused(name) ? $"{(missing ? "Download" : "Update")} paused until downloads finish · {percent}%"
+            : $"{(missing ? "Downloading" : "Updating")} {name}… {percent}%";
+    }
 
     void AutoProgressChanged() => Dispatcher.BeginInvoke(() =>
     {
         foreach (var t in new[] { Ff, Yt, Dn })
-            if (t.Tool.Source == ToolSource.Own && ToolAutoUpdate.Installing == t.Tool.Name) { t.Gen++; t.Ver.Text = AutoProgressText; }
+            if (ToolAutoUpdate.IsInstalling(t.Tool.Name)) { t.Gen++; t.Ver.Text = ProgressText(t); }
     });
 
     void MarkAutoUpdatesSeen()
@@ -154,33 +175,22 @@ public partial class SettingsWindow
     void GetFfmpeg_Click(object s, RoutedEventArgs e) => _ = GetToolAsync(Ff);
     void GetDeno_Click(object s, RoutedEventArgs e) => _ = GetToolAsync(Dn);
 
+    /// <summary>
+    /// The install runs in <see cref="ToolAutoUpdate"/>, so closing this window does not stop it; its start and finish refresh the
+    /// row (radios locked, progress and then any failure on the version line, as for a background install).
+    /// </summary>
     async Task GetToolAsync(ToolRow t)
     {
-        if (_toolBusy) return;
-        _toolBusy = true; Yt.Get.IsEnabled = Ff.Get.IsEnabled = Dn.Get.IsEnabled = false;
-        t.ReadSource();
-        // progress goes on the version line, so the page does not grow (and grow a scroll bar) while downloading
-        void Show(string text) { t.Ver.SetResourceReference(TextBlock.ForegroundProperty, "FgFaintBrush"); t.Ver.Text = text; }
-        t.Gen++; // a version check still in flight must not overwrite the progress
-        SetToolNote(t.Note, "", false);
-        var progress = new Progress<double>(f => Show($"Downloading {t.Tool.Name}… {f:P0}"));
-        try
+        if (ToolAutoUpdate.IsInstalling(t.Tool.Name)) return;
+        t.Done = null;
+        // GetAsync reports status after ConfigureAwait(false), i.e. on a pool thread; the progress that follows replaces it
+        var r = await ToolAutoUpdate.InstallAsync(t.Tool, msg => Dispatcher.BeginInvoke(() =>
         {
-            // GetAsync calls status after ConfigureAwait(false), i.e. on a pool thread; marshal to the UI thread.
-            var r = await t.Tool.GetAsync(progress, msg => Dispatcher.Invoke(() => Show(msg)), _toolCts.Token);
-            if (t.Tool.Source == ToolSource.Own) { _autoUpdate.ToolSetUp(); SyncAutoUpdate(); }
-            t.ShowSource(); UpdateTools(t, r.AlreadyNewest ? null : "Updated successfully" + (r.SwitchedToOwn ? " · Press Save to use it" : ""));
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex)
-        {
-            UpdateTools(t);
-            t.Gen++; // the version check just started must not overwrite the error
-            t.Ver.SetResourceReference(TextBlock.ForegroundProperty, "ErrBrush");
-            t.Ver.Text = $"Could not download {t.Tool.Name}: {ex.Message}";
-            t.Ver.ToolTip = t.Ver.Text;
-        }
-        finally { _toolBusy = false; Yt.Get.IsEnabled = GetAllowed(Yt); Ff.Get.IsEnabled = GetAllowed(Ff); Dn.Get.IsEnabled = GetAllowed(Dn); }
+            if (ToolAutoUpdate.IsInstalling(t.Tool.Name)) { t.Gen++; t.Ver.Text = msg; }
+        }));
+        if (r == null || _toolCts.IsCancellationRequested) return; // failed (shown by the refresh), or this window has closed
+        t.Done = r.AlreadyNewest ? null : "Updated successfully" + (r.SwitchedToOwn ? " · Press Save to use it" : "");
+        UpdateTools(t);
     }
 
     void BrowseYt_Click(object s, RoutedEventArgs e) => Locate(Yt);

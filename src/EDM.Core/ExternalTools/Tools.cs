@@ -11,11 +11,10 @@ public static class Tools
         return null;
     }
 
-    /// <summary>The helper to run: the configured path if that file exists, else one beside the app, else one on PATH; null when none.</summary>
-    public static string? Find(string configured, string exe)
-    {
-        if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured)) return configured;
-        var beside = Path.Combine(AppContext.BaseDirectory, exe);
-        return File.Exists(beside) ? beside : FindOnPath(exe);
-    }
+    /// <summary>
+    /// The helper to run: the configured file if it exists, else the copy on PATH (an empty setting means PATH; a configured
+    /// file that is missing, such as EDM's own copy not downloaded yet, falls back to it); null when neither has one.
+    /// </summary>
+    public static string? Find(string configured, string exe) =>
+        !string.IsNullOrWhiteSpace(configured) && File.Exists(configured) ? configured : FindOnPath(exe);
 }

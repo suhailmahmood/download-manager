@@ -84,14 +84,17 @@ public sealed class AppConfig
     /// <summary>Keep Windows from sleeping while a download is running. On by default.</summary>
     public bool KeepAwake { get; set; } = true;
 
-    /// <summary>Path to ffmpeg.exe, used to merge separate audio and video. Empty = look next to edm.exe, then on PATH.</summary>
-    public string FfmpegPath { get; set; } = "";
+    // The three tool paths default to EDM's own copies, which the background updater downloads when missing
+    // (see ToolAutoUpdate); until then a missing file falls back to the copy on PATH (see Tools.Find). Empty = the copy on PATH.
 
-    /// <summary>Path to yt-dlp.exe, used to extract videos from pages (YouTube, Facebook, X ...). Empty = next to the exe, then PATH.</summary>
-    public string YtDlpPath { get; set; } = "";
+    /// <summary>Path to ffmpeg.exe, used to merge separate audio and video.</summary>
+    public string FfmpegPath { get; set; } = ToolInstaller.FfmpegExe;
 
-    /// <summary>Path to deno.exe, the JavaScript runtime yt-dlp uses to solve YouTube's player challenge. Empty = next to the exe, then PATH.</summary>
-    public string DenoPath { get; set; } = "";
+    /// <summary>Path to yt-dlp.exe, used to extract videos from pages (YouTube, Facebook, X ...).</summary>
+    public string YtDlpPath { get; set; } = ToolInstaller.YtDlpExe;
+
+    /// <summary>Path to deno.exe, the JavaScript runtime yt-dlp uses to solve YouTube's player challenge.</summary>
+    public string DenoPath { get; set; } = ToolInstaller.DenoExe;
 
     /// <summary>Optional Netscape cookies.txt passed to yt-dlp for pages that need a login.</summary>
     public string CookiesFile { get; set; } = "";
@@ -109,9 +112,9 @@ public sealed class AppConfig
     {
         // validate everything first so a bad value leaves the config untouched
         var dir = (string?)change["downloadDir"] is { Length: > 0 } d ? Path.GetFullPath(d) : null;
-        var ffmpeg = ExistingFileOrEmpty((string?)change["ffmpegPath"], "ffmpeg");
-        var ytdlp = ExistingFileOrEmpty((string?)change["ytdlpPath"], "yt-dlp");
-        var deno = ExistingFileOrEmpty((string?)change["denoPath"], "deno");
+        var ffmpeg = ExistingFileOrEmpty((string?)change["ffmpegPath"], "ffmpeg", ToolInstaller.FfmpegExe);
+        var ytdlp = ExistingFileOrEmpty((string?)change["ytdlpPath"], "yt-dlp", ToolInstaller.YtDlpExe);
+        var deno = ExistingFileOrEmpty((string?)change["denoPath"], "deno", ToolInstaller.DenoExe);
         var cookies = ExistingFileOrEmpty((string?)change["cookiesFile"], "cookies file");
         int? connections = (int?)change["connections"], speedLimit = (int?)change["speedLimitKBps"], maxJobs = (int?)change["maxConcurrentJobs"];
         bool? keepAwake = (bool?)change["keepAwake"], serverFileTime = (bool?)change["useServerFileTime"];
@@ -132,12 +135,15 @@ public sealed class AppConfig
         if (hosts != null) _hostConnections = hosts;
     }
 
-    /// <summary>A setting that names a file: null = not given, "" = cleared (automatic or none), else the full path of a file that must exist.</summary>
-    static string? ExistingFileOrEmpty(string? path, string what)
+    /// <summary>
+    /// A setting that names a file: null = not given, "" = cleared (a tool's copy on PATH, or no cookies file), else the full path of a file that must
+    /// exist. <paramref name="own"/>, EDM's own copy of a tool, may be missing: it is about to be downloaded.
+    /// </summary>
+    static string? ExistingFileOrEmpty(string? path, string what, string? own = null)
     {
         if (path == null || path.Length == 0) return path;
         var full = Path.GetFullPath(path);
-        return File.Exists(full) ? full : throw new ArgumentException($"{what} not found: {path}");
+        return File.Exists(full) || string.Equals(full, own, StringComparison.OrdinalIgnoreCase) ? full : throw new ArgumentException($"{what} not found: {path}");
     }
 
     // ---- persistence ----

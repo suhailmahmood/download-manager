@@ -305,6 +305,10 @@ public static class ToolInstaller
     /// </summary>
     public static Func<CancellationToken, Task>? Gate { get => GateSlot.Value; set => GateSlot.Value = value; }
 
+    static long _received;
+    /// <summary>Bytes every tool download in this process has received so far; the status bar's speed graph counts them with the user's downloads.</summary>
+    public static long Received => Interlocked.Read(ref _received);
+
     /// <summary>Downloads <paramref name="url"/> to <paramref name="dest"/>. Waiting for the headers or for any read longer than <see cref="NetTimeout"/> fails with <see cref="TimeoutException"/>; time spent held by <see cref="Gate"/> does not count.</summary>
     static async Task DownloadAsync(string url, string dest, IProgress<double>? progress, CancellationToken ct)
     {
@@ -330,6 +334,7 @@ public static class ToolInstaller
                 if (gate != null) await gate(ct).ConfigureAwait(false);
                 await dst.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
                 done += n;
+                Interlocked.Add(ref _received, n);
                 if (total > 0) progress?.Report((double)done / total);
             }
         }

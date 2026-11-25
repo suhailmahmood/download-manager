@@ -162,7 +162,7 @@ async function native(msg) {
       if (attempt === 0 && notRegistered.test(e.message)) { elog("relay", "host not found; retrying once in 1.5 s"); await new Promise((r) => setTimeout(r, 1500)); continue; }
       return {
         ok: false,
-        error: notRegistered.test(e.message) ? "EDM is not registered with this browser. Open EDM, then Settings > Data > Register." : e.message,
+        error: notRegistered.test(e.message) ? "EDM is not registered with this browser. Open EDM, then Settings > Advanced > Register." : e.message,
       };
     }
   }

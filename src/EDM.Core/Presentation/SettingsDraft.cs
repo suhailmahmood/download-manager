@@ -4,7 +4,7 @@ namespace EDM.Presentation;
 
 /// <summary>
 /// The engine settings being edited in the Settings window, before Save: download folder, connections, parallel downloads,
-/// speed limit, file time, keep awake and the three helper tools. It checks the folder, words the tool warnings and commits
+/// speed limit, file time, keep awake and the three helper tools. It checks the folder and commits
 /// the result as one <see cref="DownloadManager.ChangeConfig"/> change, the same path IPC and the CLI take. No UI types.
 /// </summary>
 public sealed class SettingsDraft
@@ -70,24 +70,13 @@ public sealed class SettingsDraft
         return (Directory.Exists(full) ? "" : "This folder does not exist yet. EDM creates it when a download starts.", false);
     }
 
-    // ---- tools
-
-    IEnumerable<(ManagedTool Tool, string Loses, string Verb)> Tools => new[]
-    {
-        (Ffmpeg, "Merging separate video and audio streams (YouTube HD and other sites)", "will not work"),
-        (YtDlp, "Downloading videos from YouTube, Facebook, X and other video pages", "will not work"),
-        (Deno, "Some YouTube videos", "may not work"),
-    };
-
-    /// <summary>What the user should know before saving: changes that will be discarded, and tools that will not work. Empty when all is well.</summary>
-    public List<string> ToolWarnings() =>
-        Tools.Select(t => t.Tool.DiscardWarning() ?? t.Tool.Warning(t.Loses, t.Verb)).OfType<string>().ToList();
-
     // ---- commit
 
     /// <summary>
-    /// The settings change this draft stands for, in the "setConfig" shape. A tool whose chosen source has no file is left out,
-    /// so the setting saved last time stays. Throws <see cref="ArgumentException"/> when the folder is not valid.
+    /// The settings change this draft stands for, in the "setConfig" shape. A tool whose chosen source has no file (a local copy
+    /// with no file picked) is left out, so the setting saved last time stays; EDM's own copy is saved even before it is
+    /// downloaded (<see cref="ToolAutoUpdate"/> downloads it; until then EDM runs what <see cref="Tools.Find"/> falls back to).
+    /// Throws <see cref="ArgumentException"/> when the folder is not valid.
     /// </summary>
     public JsonObject Change()
     {
@@ -102,7 +91,7 @@ public sealed class SettingsDraft
         if (int.TryParse(MaxConcurrentJobs, out n)) c["maxConcurrentJobs"] = n;
         if (int.TryParse(SpeedLimitKBps, out n)) c["speedLimitKBps"] = n;
         foreach (var (tool, key) in new[] { (Ffmpeg, "ffmpegPath"), (YtDlp, "ytdlpPath"), (Deno, "denoPath") })
-            if (tool.MissingReason == null) c[key] = tool.Configured;
+            if (tool.Effective != null || tool.Source == ToolSource.Own) c[key] = tool.Configured;
         return c;
     }
 

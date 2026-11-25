@@ -13,7 +13,7 @@
                 <ToggleButton Content="Downloads" Tag="PageDownloads" Style="{StaticResource SegmentButton}" Click="Tab_Click" />
                 <ToggleButton Content="Behavior" Tag="PageBehavior" Style="{StaticResource SegmentButton}" Click="Tab_Click" />
                 <ToggleButton Content="Tools" Tag="PageTools" Style="{StaticResource SegmentButton}" Click="Tab_Click" />
-                <ToggleButton Content="Data" Tag="PageData" Style="{StaticResource SegmentButton}" Click="Tab_Click" />
+                <ToggleButton Content="Advanced" Tag="PageAdvanced" Style="{StaticResource SegmentButton}" Click="Tab_Click" />
             </WrapPanel>
         </StackPanel>
         <ScrollViewer x:Name="PageScroll" Grid.Row="1" Style="{StaticResource FloatingScrollViewer}" VerticalScrollBarVisibility="Auto" app:SmoothScroll.Disabled="True">
@@ -148,7 +148,7 @@
                         <CheckBox x:Name="AutoUpdateBox" Content="Update tools automatically (EDM copies only)" ToolTipService.ShowOnDisabled="True" Margin="0,12,0,0" Click="AutoUpdate_Click" />
                     </StackPanel>
                 </Border>
-                <Border x:Name="PageData" Visibility="Collapsed" Style="{StaticResource Card}" Padding="16">
+                <Border x:Name="PageAdvanced" Visibility="Collapsed" Style="{StaticResource Card}" Padding="16">
                     <StackPanel>
                         <TextBlock Text="Data folder" Foreground="{DynamicResource FgBrush}" FontWeight="SemiBold" />
                         <DockPanel Margin="0,8,0,0">

@@ -122,6 +122,12 @@ public partial class App : Application, IAppShell
         _main = new MainWindow(_mgr, this);
         BuildTray();
         new ToolAutoUpdate(_mgr, _cts.Token).Start();
+        // an open Settings window already shows the failure on the tool's version line
+        ToolAutoUpdate.Failed += (name, why) =>
+        {
+            if (!UiSettings.Current.Notifications || Current.Windows.OfType<EDM.App.Windows.SettingsWindow>().Any(w => w.IsVisible)) return;
+            _tray?.ShowBalloonTip(4000, $"Could not download {name}", why, WinForms.ToolTipIcon.Error);
+        };
         _clock.Tick += (_, _) => ClockTick();
         _clock.Start();
         if (!args.Contains("--background")) ShowMain();
@@ -133,8 +139,28 @@ public partial class App : Application, IAppShell
         if (BatchHistory.Problem is { } batchProblem) problems.Add(new("The batch list could not be read", batchProblem));
         foreach (var p in problems)
             _ = Dispatcher.BeginInvoke(() => DialogWindow.Info(_main is { IsVisible: true } ? _main : null, p.Title, p.Message));
+        if (firstRun) _ = Dispatcher.BeginInvoke(SayToolsDownloading);
         var uic = Array.IndexOf(args, "--ui-commands");
         if (uic >= 0 && uic + 1 < args.Length) UiCommands.Start(args[uic + 1]);
+    }
+
+    /// <summary>
+    /// First launch: says that the helper tools still missing are being downloaded in the background (by <see cref="ToolAutoUpdate"/>),
+    /// in a dialog over the main window, or in a tray balloon when EDM started hidden.
+    /// </summary>
+    void SayToolsDownloading()
+    {
+        var draft = SettingsDraft.Of(_mgr!.Config);
+        var missing = new[] { draft.Ffmpeg, draft.YtDlp, draft.Deno }.Where(t => t.Source == ToolSource.Own && t.Effective == null).Select(t => t.Name).ToList();
+        if (missing.Count == 0) return;
+        var names = missing.Count == 1 ? missing[0] : string.Join(", ", missing[..^1]) + " and " + missing[^1];
+        var (tools, ready, their) = missing.Count == 1 ? ("helper tool", "the tool is ready", "its") : ("helper tools", "the tools are ready", "their");
+        if (_main is { IsVisible: true })
+            DialogWindow.Info(_main, "Welcome to Easy Download Manager!",
+                $"EDM is downloading the {tools} it needs for video downloads ({names}). Video downloads from YouTube and other sites will work once {ready}. Regular file downloads work now.\n\n"
+                + $"You can check {their} progress in Settings → Tools.");
+        else
+            _tray?.ShowBalloonTip(6000, "Welcome to Easy Download Manager!", $"EDM is downloading the {tools} it needs for video downloads ({names}).", WinForms.ToolTipIcon.Info);
     }
 
     /// <summary>A download held by <see cref="DownloadManager.ConfirmStarts"/>: start it, keep it paused in the list, or drop it.</summary>

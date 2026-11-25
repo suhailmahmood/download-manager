@@ -801,7 +801,7 @@ function fakeClock() {
   const r1 = await run([notFound]);
   eq("native: a host not found is tried again after a moment, and the second try counts", [r1.ok, opened.length], [true, 2]);
   const r2 = await run([notFound, notFound]);
-  eq("native: not found twice means EDM is not registered", [r2.ok, r2.error, opened.length], [false, "EDM is not registered with this browser. Open EDM, then Settings > Data > Register.", 2]);
+  eq("native: not found twice means EDM is not registered", [r2.ok, r2.error, opened.length], [false, "EDM is not registered with this browser. Open EDM, then Settings > Advanced > Register.", 2]);
   const r3 = await run(["Native host has exited."]);
   eq("native: any other failure is reported as it is, without a retry", [r3.ok, r3.error, opened.length], [false, "Native host has exited.", 1]);
 

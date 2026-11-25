@@ -1,31 +1,36 @@
-/// <summary>Managed helper tools (ffmpeg, yt-dlp, deno): source choice, warnings, versions and installs.</summary>
+/// <summary>Managed helper tools (ffmpeg, yt-dlp, deno): source choice, status, versions and installs.</summary>
 static class ToolsTests
 {
     [Group("tools: managed tools", Exclusive = true)] // puts a folder on PATH
     static async Task Managed(TestContext test)
     {
-        // managed tools: source choice, effective file, warnings, versions, install target (fakes for PATH, versions, releases and installs)
+        // managed tools: source choice, effective file, status, versions, install target (fakes for PATH, versions, releases and installs)
         {
             var dir = test.Dir("tools");
             var own = Path.Combine(dir, "own", "tool.exe"); Directory.CreateDirectory(Path.GetDirectoryName(own)!);
             var onPathFile = Path.Combine(dir, "path", "tool.exe"); Directory.CreateDirectory(Path.GetDirectoryName(onPathFile)!);
             var local = Path.Combine(dir, "local", "tool.exe"); Directory.CreateDirectory(Path.GetDirectoryName(local)!);
-            string? pathHit = null, fallback = null; var installs = new List<string?>(); string newest = "2025.01.01"; var looks = 0; var reads = 0;
+            string? pathHit = null; var installs = new List<string?>(); string newest = "2025.01.01"; var looks = 0; var reads = 0;
             var versions = new Dictionary<string, string>();
             int id = 0;
             ManagedTool Mk(string? name = null) => new(name ?? "tool-" + ++id, "tool.exe", own,
                 p => { reads++; return Task.FromResult(versions.TryGetValue(p, out var v) ? v : null); },
                 _ => { looks++; return Task.FromResult(newest); },
                 (pr, ct, target) => { installs.Add(target); File.WriteAllText(target!, "x"); versions[target!] = newest; return Task.FromResult(target!); },
-                _ => pathHit, _ => fallback);
+                _ => pathHit);
 
             var t = Mk();
+            test.Check("tool: a new tool is on EDM's copy, which shows no path while it does not exist",
+                t.Source == ToolSource.Own && t.Configured == own && t.DisplayPath == "" && t.Effective == null && t.MissingStatus == "Not downloaded yet");
+            File.WriteAllText(own, "x");
+            test.Check("tool: EDM's copy shows its path once it exists", t.DisplayPath == own && t.Effective == own); File.Delete(own);
             t.Choose("");
-            test.Check("tool: empty setting with nothing on PATH and no EDM copy chooses nothing, shows no path", t.Source == ToolSource.None && t.Configured == "" && t.DisplayPath == "" && t.Effective == null && t.MissingReason == "No copy is selected");
-            t.Source = ToolSource.Own;
-            test.Check("tool: EDM's copy shows no path while the file does not exist", t.DisplayPath == "" && t.Configured == own);
-            File.WriteAllText(own, "x"); t.Choose("");
-            test.Check("tool: empty setting with an EDM copy and nothing on PATH means EDM's copy", t.Source == ToolSource.Own && t.DisplayPath == own); File.Delete(own);
+            test.Check("tool: empty setting means PATH even with nothing on PATH", t.Source == ToolSource.Path && t.Configured == "" && t.Effective == null && t.MissingStatus == "Not on PATH");
+            {
+                var besideApp = Path.Combine(AppContext.BaseDirectory, "besidetool.exe"); File.WriteAllText(besideApp, "x");
+                try { test.Check("tool: an empty setting runs only the copy on PATH, never one beside the app", Tools.Find("", "besidetool.exe") == null); }
+                finally { File.Delete(besideApp); }
+            }
             {
                 var fbDir = Path.Combine(dir, "fb"); Directory.CreateDirectory(fbDir); File.WriteAllText(Path.Combine(fbDir, "fbtool.exe"), "x");
                 var oldPath = Environment.GetEnvironmentVariable("PATH");
@@ -42,29 +47,18 @@ static class ToolsTests
             t.Choose("  " + local + "  ");
             test.Check("tool: saved path is trimmed", t.Configured == local);
 
-            var dw = Mk(); pathHit = null; dw.Choose(local);
-            test.Check("tool: a missing choice with no other file anywhere has nothing to discard", dw.DiscardWarning() == null);
-            pathHit = onPathFile; File.WriteAllText(onPathFile, "x");
-            test.Check("tool: a missing choice while the tool is on PATH is discarded, saying so", dw.DiscardWarning()!.Contains("will be discarded"));
-            pathHit = null; File.WriteAllText(own, "x"); dw.Source = ToolSource.Local; dw.LocalPath = "";
-            test.Check("tool: a missing choice while EDM's copy exists is discarded", dw.DiscardWarning() != null); File.Delete(own);
-
-            var w = Mk(); w.Choose(local);
-            test.Check("tool: local choice with no file warns 'does not exist', falls back", w.Effective == null && w.MissingReason == "That file does not exist");
-            fallback = null; pathHit = null;
-            test.Check("tool: warning without a fallback names what stops working", w.Warning("Merging")!.Contains("not on PATH") && w.Warning("Merging")!.Contains("Merging will not work"));
-            fallback = onPathFile; pathHit = onPathFile;
-            test.Check("tool: warning with the fallback on PATH says from PATH", w.Warning("x")!.Contains("from PATH"));
             pathHit = null;
-            test.Check("tool: warning with a fallback beside the app says so", w.Warning("x")!.Contains("from next to the app"));
+            var w = Mk(); w.Choose(local);
+            test.Check("tool: local choice with a missing file has no copy, and says Save keeps the setting from before",
+                w.Effective == null && w.MissingStatus == "That file does not exist: Save keeps the setting from before");
             w.LocalPath = "";
-            test.Check("tool: local choice with no path reads 'No file chosen'", w.MissingReason == "No file chosen" && w.MissingStatus == "No file selected");
+            test.Check("tool: local choice with no path reads 'No file selected'", w.MissingStatus == "No file selected: Save keeps the setting from before");
             w.Source = ToolSource.Own;
-            test.Check("tool: own copy missing reads 'not downloaded yet'", w.MissingReason == "EDM's copy is not downloaded yet" && w.MissingStatus == "Not downloaded yet");
+            test.Check("tool: own copy missing reads 'not downloaded yet'", w.MissingStatus == "Not downloaded yet");
             File.WriteAllText(local, "x"); w.Source = ToolSource.Local; w.LocalPath = local;
-            test.Check("tool: existing local file is effective and warns nothing", w.Effective == local && w.Warning("x") == null && w.MissingReason == null);
+            test.Check("tool: existing local file is effective", w.Effective == local);
             pathHit = null; w.Source = ToolSource.Path; w.FixSource();
-            test.Check("tool: PATH choice becomes no choice when the tool leaves PATH", w.Source == ToolSource.None);
+            test.Check("tool: PATH choice becomes EDM's copy when the tool leaves PATH", w.Source == ToolSource.Own);
 
             // versions
             pathHit = onPathFile; File.WriteAllText(onPathFile, "x"); versions[onPathFile] = "2024.01.01"; ManagedTool.ForgetLatest();
@@ -88,9 +82,9 @@ static class ToolsTests
             var g = Mk(); g.Source = ToolSource.Own; if (File.Exists(own)) File.Delete(own);
             var r1 = await g.GetAsync(new Progress<double>(), _ => { }, CancellationToken.None);
             test.Check("tool: first download goes to EDM's tools folder", !r1.AlreadyNewest && installs.SequenceEqual(new string?[] { own }) && r1.Path == own && !r1.SwitchedToOwn && r1.Have == newest);
-            var fresh = Mk(); if (File.Exists(own)) File.Delete(own); installs.Clear();
+            var fresh = Mk(); fresh.Source = ToolSource.Local; fresh.LocalPath = ""; if (File.Exists(own)) File.Delete(own); installs.Clear();
             var rf = await fresh.GetAsync(new Progress<double>(), _ => { }, CancellationToken.None);
-            test.Check("tool: download with nothing chosen installs to EDM's folder and selects EDM's copy", installs.SequenceEqual(new string?[] { own }) && rf.SwitchedToOwn && fresh.Source == ToolSource.Own);
+            test.Check("tool: download for a local choice with no file installs to EDM's folder and selects EDM's copy", installs.SequenceEqual(new string?[] { own }) && rf.SwitchedToOwn && fresh.Source == ToolSource.Own);
             g.Source = ToolSource.Own; installs.Clear();
             var r2 = await g.GetAsync(new Progress<double>(), _ => { }, CancellationToken.None);
             test.Check("tool: already newest installs nothing", r2.AlreadyNewest && installs.Count == 0 && r2.Have == newest);
@@ -118,7 +112,7 @@ static class ToolsTests
             int lookups = 0;
             var flaky = new ManagedTool("tool-flaky", "tool.exe", own, _ => Task.FromResult<string?>(null),
                 _ => ++lookups == 1 ? Task.FromCanceled<string>(new CancellationToken(true)) : Task.FromResult("1.0"),
-                (pr, ct, target) => Task.FromResult(target!), _ => null, _ => null);
+                (pr, ct, target) => Task.FromResult(target!), _ => null);
             var c1 = await flaky.CheckAsync(CancellationToken.None);
             var c2 = await flaky.CheckAsync(CancellationToken.None);
             test.Check("tool: a canceled newest-release lookup reads as unknown and is not reused", c1.Newest == null && c2.Newest == "1.0" && lookups == 2, $"{c1.Newest} {c2.Newest} {lookups}");
