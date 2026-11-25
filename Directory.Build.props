@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- One product version for the app, CLI and Core; tools/package.ps1 and the release workflow read it from here. -->
+    <Version>1.0.0</Version>
+    <Authors>Suhail Mahmood</Authors>
+    <Company>Suhail Labs</Company>
+    <Copyright>Copyright © 2026 Suhail Mahmood</Copyright>
+    <Product>Easy Download Manager</Product>
+  </PropertyGroup>
+</Project>

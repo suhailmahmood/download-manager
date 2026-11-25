@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Easy Download Manager",
-  "version": "0.7.52",
+  "version": "1.0.0",
   "description": "Sends downloads and videos playing on the page to Easy Download Manager (EDM).",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA581saKAVLy9eKgjL6RJEdNa0IbmBeuvw/2QvRLiDOJ1l/xgTxc3Dd+Cry5O+61rWUQx1VNubkzPbwTRyrOlaO7f/Fr4M1D92ns/3bUWFriFa4uW+/iU/dC1VXbhp2VZTeMUFRvABpp0syHy39RnuYLHKKrh/Fe2CNmK70WFpLdpmdV+w6kMgprPUgEPdM09JD+ZSflaGwIHqs4A1pr8bfjG5LBkqkJ1+9J0DguMcc4RbkKCMcuJEfspcx11+dwF/cTLSzveiq2OarnzTJhxMv+SRHFgDoBuIuABcW+rgNC5un73U1ctYwaXvbS5kFeWT3KArN+4STwVra3EOk3XLOQIDAQAB",
   "minimum_chrome_version": "110",

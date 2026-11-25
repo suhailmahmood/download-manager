@@ -1,13 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Authors>Suhail Mahmood</Authors>
-    <Company>Suhail Labs</Company>
-    <Copyright>Copyright © 2026 Suhail Mahmood</Copyright>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <AssemblyName>EasyDownloadManager</AssemblyName>
     <AssemblyTitle>Easy Download Manager</AssemblyTitle>
-    <Product>Easy Download Manager</Product>
     <RootNamespace>EDM.App</RootNamespace>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>

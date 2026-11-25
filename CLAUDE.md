@@ -4,7 +4,11 @@
 
 ALWAYS USE `tools/build.ps1` for building EDM after making any changes that need EDM rebuild. It publishes the GUI and the CLI into the folder `app/`, launches `app/EasyDownloadManager.exe --background` (tray only, no main window), and prints one line (`OK pid N`) or only the compiler errors.
 
-Every change under `extension/` also bumps `version` in both `extension/manifest.json` and `extension/manifest.firefox.json`, to the same value (a test checks that they match). Stay on 0.x until the real release.
+Every change under `extension/` also bumps `version` in both `extension/manifest.json` and `extension/manifest.firefox.json`, to the same value (a test checks that they match).
+
+## Versioning
+
+The app, CLI and Core share one version, `<Version>` in `Directory.Build.props`. The installer and the release workflow read it, and the release tag must be `v<that version>`. The extension version lives in its two manifests and is bumped on its own for extension-only changes.
 
 ## Testing
 

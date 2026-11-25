@@ -1,0 +1,13 @@
+Browser extension
+
+The Easy Download Manager browser extension is not published to a store yet, so it has to be loaded by hand.
+
+Chrome / Edge / Chromium:
+  1. Open chrome://extensions (or edge://extensions) and turn on Developer mode.
+  2. Click "Load unpacked" and pick the "extension" folder inside the install folder.
+
+Firefox:
+  1. Open about:debugging#/runtime/this-firefox.
+  2. Click "Load Temporary Add-on" and pick extension\manifest.firefox.json (it must be loaded again after each Firefox restart).
+
+The extension finds the app by itself; nothing else needs to be set up.

@@ -1,0 +1,27 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test
+        run: pwsh -NoProfile -File tools/test.ps1 -SkipBrowser
+      - name: Install Inno Setup
+        run: winget install JRSoftware.InnoSetup.7 --silent --accept-package-agreements --accept-source-agreements
+      - name: Package
+        run: pwsh -NoProfile -File tools/package.ps1 -ExpectVersion $('${{ github.ref_name }}'.TrimStart('v'))
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" dist/EasyDownloadManager-Setup-*.exe --generate-notes
