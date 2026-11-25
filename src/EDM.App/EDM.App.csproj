@@ -12,7 +12,8 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <NoWarn>$(NoWarn);CA1416;WFO5001</NoWarn>
+    <!-- WFO0003 wants DPI awareness out of app.manifest, but WPF reads it from there; its replacement works only for WinForms startup. -->
+    <NoWarn>$(NoWarn);CA1416;WFO5001;WFO0003</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="app.ico" />
