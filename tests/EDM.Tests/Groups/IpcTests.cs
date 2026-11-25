@@ -142,7 +142,7 @@ static class IpcTests
                 try { run.Wait(); } catch { }
                 old.Release();
                 oldGone.Set();
-            });
+            }) { IsBackground = true }; // a failed takeover leaves it waiting: it must not keep the test process alive
             oldThread.Start();
             oldReady.Wait();
             var rival = new EngineHost("-tkov" + TestContext.RunTag, dirA);
@@ -157,7 +157,7 @@ static class IpcTests
             // an owner that never lets go (no pipe to ask): takeover gives up and reports no resume ids
             var stuck = new EngineHost("-tkov2" + TestContext.RunTag, dirA);
             var hold = new ManualResetEventSlim(); var held = new ManualResetEventSlim();
-            var stuckThread = new Thread(() => { stuck.TryOwn(); held.Set(); hold.Wait(); stuck.Release(); });
+            var stuckThread = new Thread(() => { stuck.TryOwn(); held.Set(); hold.Wait(); stuck.Release(); }) { IsBackground = true };
             stuckThread.Start(); held.Wait();
             var taker = new EngineHost("-tkov2" + TestContext.RunTag, dirA);
             var sw2 = Stopwatch.StartNew();
