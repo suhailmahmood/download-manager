@@ -129,7 +129,7 @@ static class SegmentedHttpTests
 
         // file replaced mid-download, connections dropping so ranged retries hit the new file (24 MB: each connection's share outlasts the drop at 3 MB)
         {
-            var dir = test.Dir("midflip"); Interlocked.Exchange(ref server.Ver, 1); Interlocked.Exchange(ref server.Flipped, 0);
+            var dir = test.Dir("midflip"); server.ArmFlip();
             var job = new DownloadJob(new DownloadRequest { Url = baseUrl + "/file?mb=24&flip=1&abortKB=3072&rate=0", OutputDir = dir, Connections = 4 }, test.Cfg(dir));
             await job.RunAsync();
             test.Check("file replaced mid-download: detected, restarted, final content is one consistent version", job.State == JobState.Completed && Verify(job.FilePath, 24L << 20, 2), $"{job.Error}");

@@ -35,6 +35,8 @@ sealed class TestServer : IAsyncDisposable
     public int HtmlMode;
     /// <summary>Set once a <c>?flip=1</c> request has switched <see cref="Ver"/> to 2.</summary>
     public int Flipped;
+    /// <summary>Bytes sent by <c>?flip=1</c> requests since <see cref="ArmFlip"/>: the flip comes when they pass 30% of the file.</summary>
+    long _flipServed;
     /// <summary>Delay in ms before each resumable HLS/DASH media segment.</summary>
     public volatile int RhlsDelay;
     /// <summary>The media playlist /rhls/master.m3u8 points at.</summary>
@@ -67,6 +69,9 @@ sealed class TestServer : IAsyncDisposable
         return s;
     }
 
+    /// <summary>Serves version 1 of /file again and lets the next <c>?flip=1</c> download switch it to 2 once 30% of it has been sent.</summary>
+    public void ArmFlip() { Interlocked.Exchange(ref _flipServed, 0); Interlocked.Exchange(ref Flipped, 0); Interlocked.Exchange(ref Ver, 1); }
+
     public async ValueTask DisposeAsync() { await _app.StopAsync(); await _app.DisposeAsync(); }
 
     static long Q(HttpContext c, string k, long d) => long.TryParse(c.Request.Query[k], out var v) ? v : d;
@@ -96,9 +101,9 @@ sealed class TestServer : IAsyncDisposable
         {
             int n = (int)Math.Min(Chunk, to - pos + 1);
             await c.Response.Body.WriteAsync(Gen(pos, n, myVer), c.RequestAborted);
-            long total = Interlocked.Add(ref Served, n);
+            Interlocked.Add(ref Served, n);
             pos += n; sent += n;
-            if (Q(c, "flip", 0) == 1 && total > size * 0.3 && Interlocked.Exchange(ref Flipped, 1) == 0) Interlocked.Exchange(ref Ver, 2);
+            if (Q(c, "flip", 0) == 1 && Interlocked.Add(ref _flipServed, n) > size * 0.3 && Interlocked.Exchange(ref Flipped, 1) == 0) Interlocked.Exchange(ref Ver, 2);
             if (abortAfter > 0 && sent >= abortAfter && pos <= to) { c.Abort(); return; } // connection dies mid-body
             if (rate > 0)
             {

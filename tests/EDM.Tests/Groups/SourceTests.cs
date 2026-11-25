@@ -66,7 +66,7 @@ static class SourceTests
             test.Check("guard: a partial below the threshold restarts silently", js.State == JobState.Completed && Verify(js.FilePath, Size, 2), $"{js.State} {js.Error}");
 
             // flipped mid-download (24 MB: each connection's share outlasts the drop at 3 MB)
-            var dirM = test.Dir("guard-mid"); Interlocked.Exchange(ref server.Ver, 1); Interlocked.Exchange(ref server.Flipped, 0);
+            var dirM = test.Dir("guard-mid"); server.ArmFlip();
             var jm = new DownloadJob(new DownloadRequest { Url = baseUrl + "/file?mb=24&flip=1&abortKB=3072&rate=0", OutputDir = dirM, Connections = 4 }, test.Cfg(dirM)) { GuardBytes = 64 * 1024 };
             await jm.RunAsync();
             test.Check("guard: file replaced mid-download with a big partial fails with a reason", jm.State == JobState.Failed && jm.Problem == SourceProblem.FileChanged, $"{jm.State} {jm.Problem} {jm.Error}");
@@ -205,7 +205,7 @@ static class SourceTests
         var server = await test.ServerAsync(); var baseUrl = server.Url;
         // a video+audio pair whose video track's file changed under a big partial: the job fails with the track's problem
         {
-            var dir = test.Dir("pair-changed"); Interlocked.Exchange(ref server.Ver, 1); Interlocked.Exchange(ref server.Flipped, 0);
+            var dir = test.Dir("pair-changed"); server.ArmFlip();
             var job = new DownloadJob(new DownloadRequest { Url = baseUrl + "/file?mb=24&flip=1&abortKB=3072&rate=0&pp=1", AudioUrl = baseUrl + "/conc?mb=2", OutputDir = dir, Connections = 4, FileName = "pp.mp4" }, test.Cfg(dir)) { GuardBytes = 64 * 1024 };
             await job.RunAsync();
             Interlocked.Exchange(ref server.Ver, 1);

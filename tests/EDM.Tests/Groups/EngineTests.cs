@@ -40,19 +40,24 @@ static class EngineTests
     static async Task TableSplits(TestContext test)
     {
         // 16 workers on a 64 MB table, splitting all the time and racing the split between reading End and moving Pos.
-        // Each worker has a thread of its own and all start together, so all 16 hold a segment at once whatever else the machine runs:
-        // the first round splits the 4 starting segments into 16. Odd workers take steps a tenth the size of even ones, so the even
-        // ones finish first and keep splitting the long remainders of the odd ones.
+        // No worker moves until all 16 hold a segment (the 4 starting ones split into 16), and the odd workers stand still until every
+        // even one has finished its first segment and taken more, so at least 8 more splits happen however few cores the machine has.
+        // Odd workers take steps a tenth the size of even ones, so the even ones keep splitting the long remainders of the odd ones.
         const long Total = 64L * 1024 * 1024;
         var table = SegmentTable.Even(Total, 4, 256 * 1024);
         bool sane = true;
-        using var start = new Barrier(16);
+        using var held = new Barrier(16);
+        using var evensBack = new CountdownEvent(8);
         var workers = Enumerable.Range(0, 16).Select(w => Task.Factory.StartNew(() =>
         {
             var rnd = new Random(w);
-            int maxStep = w % 2 == 0 ? 300_000 : 30_000;
-            start.SignalAndWait();
-            for (var seg = table.Acquire(); seg != null; seg = table.Acquire())
+            bool even = w % 2 == 0;
+            int maxStep = even ? 300_000 : 30_000;
+            var seg = table.Acquire();
+            held.SignalAndWait();
+            if (even && seg == null) evensBack.Signal();
+            if (!even) evensBack.Wait();
+            for (bool first = true; seg != null; first = false)
             {
                 while (!seg.Done)
                 {
@@ -64,8 +69,10 @@ static class EngineTests
                     if (d < 0 || d > Total) sane = false;
                 }
                 table.Release(seg);
+                seg = table.Acquire();
+                if (even && first) evensBack.Signal();
             }
-        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
+        },CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
         await Task.WhenAll(workers);
         var segs = table.Segments;
         long recount = segs.Sum(s => s.Counted);

@@ -80,28 +80,32 @@ public sealed class EngineHost : IDisposable
     /// </summary>
     public async Task<bool> TakeOverAsync(TimeSpan timeout)
     {
-        await Task.Run(AskToLeave).ConfigureAwait(false);
         var until = DateTime.UtcNow + timeout;
+        bool asked = false;
+        // a busy engine can miss one connection attempt, so the request to leave is retried until it gets through
         while (!TryOwn())
         {
+            if (!asked) asked = await AskToLeaveAsync().ConfigureAwait(false);
             if (DateTime.UtcNow >= until) { Log.Write("engine", "the running engine did not let go in time, taking over failed"); ResumeIds = new HashSet<string>(); return false; }
             await Task.Delay(100).ConfigureAwait(false);
         }
         return true;
     }
 
-    /// <summary>When an engine runs: remembers which of its jobs to resume and asks it to shut down (it saves its jobs first).</summary>
-    void AskToLeave()
+    /// <summary>Remembers which of the running engine's jobs to resume and asks it to shut down (it saves its jobs first). False when the request did not get through.</summary>
+    async Task<bool> AskToLeaveAsync()
     {
-        if (!IsEngineRunning()) return;
-        Log.Write("engine", "another engine runs, asking it to shut down");
-        ResumeIds = DownloadManager.ActiveJobIds(_dataDir);
         try
         {
-            using var p = IpcClient.ConnectAsync(500, PipeName).GetAwaiter().GetResult();
-            if (p != null) IpcClient.RequestAsync(p, Protocol.Request("shutdown").ToJsonString()).Wait(2000);
+            await using var p = await IpcClient.ConnectAsync(500, PipeName).ConfigureAwait(false);
+            if (p == null) return false;
+            Log.Write("engine", "another engine runs, asking it to shut down");
+            ResumeIds = DownloadManager.ActiveJobIds(_dataDir);
+            // the engine may stop before it answers: once connected, the request counts as made
+            try { await IpcClient.RequestAsync(p, Protocol.Request("shutdown").ToJsonString()).WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); } catch { }
+            return true;
         }
-        catch { }
+        catch { return false; }
     }
 
     public void Release()
