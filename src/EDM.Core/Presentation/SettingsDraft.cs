@@ -4,7 +4,7 @@ namespace EDM.Presentation;
 
 /// <summary>
 /// The engine settings being edited in the Settings window, before Save: download folder, connections, parallel downloads,
-/// speed limit, file time, keep awake and the three helper tools. It checks the folder and commits
+/// speed limit, video codec and quality, file time, keep awake and the three helper tools. It checks the folder and commits
 /// the result as one <see cref="DownloadManager.ChangeConfig"/> change, the same path IPC and the CLI take. No UI types.
 /// </summary>
 public sealed class SettingsDraft
@@ -16,6 +16,10 @@ public sealed class SettingsDraft
     public string DownloadDir { get; set; }
     public bool UseServerFileTime { get; set; }
     public bool KeepAwake { get; set; }
+    /// <summary>An <see cref="AppConfig.VideoCodec"/> value.</summary>
+    public string VideoCodec { get; set; }
+    /// <summary>One of <see cref="AppConfig.VideoQualities"/>.</summary>
+    public int VideoQuality { get; set; }
     public ManagedTool Ffmpeg { get; }
     public ManagedTool YtDlp { get; }
     public ManagedTool Deno { get; }
@@ -29,6 +33,8 @@ public sealed class SettingsDraft
         DownloadDir = current.DownloadDir;
         UseServerFileTime = current.UseServerFileTime;
         KeepAwake = current.KeepAwake;
+        VideoCodec = current.VideoCodec;
+        VideoQuality = current.VideoQuality;
         (Ffmpeg, YtDlp, Deno) = (ffmpeg, ytdlp, deno);
         ffmpeg.Choose(current.FfmpegPath);
         ytdlp.Choose(current.YtDlpPath);
@@ -37,6 +43,18 @@ public sealed class SettingsDraft
 
     /// <summary>A draft of <paramref name="current"/> with the real tools.</summary>
     public static SettingsDraft Of(AppConfig current) => new(current, ManagedTool.Ffmpeg(), ManagedTool.YtDlp(), ManagedTool.Deno());
+
+    // ---- video
+
+    /// <summary>The <see cref="AppConfig.VideoCodec"/> values with their names, in menu order.</summary>
+    public static readonly IReadOnlyList<(string Value, string Label)> VideoCodecs = new[]
+    {
+        (AppConfig.CodecSmall, "Newer (AV1/VP9), smaller files"),
+        (AppConfig.CodecCompat, "Compatible (H.264), larger files"),
+    };
+
+    /// <summary>The name of a quality: one of <see cref="AppConfig.VideoQualities"/>, 0 for the best.</summary>
+    public static string QualityLabel(int quality) => quality switch { 0 => "Highest", 2160 => "4K (2160p)", _ => quality + "p" };
 
     // ---- download folder
 
@@ -86,6 +104,8 @@ public sealed class SettingsDraft
             ["downloadDir"] = dir,
             ["useServerFileTime"] = UseServerFileTime,
             ["keepAwake"] = KeepAwake,
+            ["videoCodec"] = VideoCodec,
+            ["videoQuality"] = VideoQuality,
         };
         if (int.TryParse(Connections, out var n)) c["connections"] = n;
         if (int.TryParse(MaxConcurrentJobs, out n)) c["maxConcurrentJobs"] = n;

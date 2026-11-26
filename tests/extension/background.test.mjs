@@ -178,9 +178,9 @@ eq("isTwitter look-alike", isTwitter("https://notx.com/"), false);
 
 // ---- common.js: settings and texts
 {
-  const stored = inert({ storage: inert({ local: inert({ get: async (d) => ({ ...d, codec: "small" }) }) }) });
+  const stored = inert({ storage: inert({ local: inert({ get: async (d) => ({ ...d, overlayPos: "bl" }) }) }) });
   const c = loadBackground(stored).t;
-  eq("setting returns the stored value", await c.setting("codec"), "small");
+  eq("setting returns the stored value", await c.setting("overlayPos"), "bl");
   eq("setting returns the default when nothing is stored", await c.setting("ytAudio"), "original");
   eq("esc escapes markup and quotes", c.esc('<a href="x">&'), "&lt;a href=&quot;x&quot;&gt;&amp;");
   eq("errText: first line, no links, no yt-dlp prefix", c.errText("yt-dlp: ERROR: [x] Sorry https://a.b/c failed\nmore"), "[x] Sorry failed");
@@ -452,7 +452,7 @@ function fakeClock() {
   autoCapture = true;
   eq("capture: switching auto-capture on hides it while EDM is reachable", await change({ autoCapture: { newValue: true } }), [false]);
   autoCapture = false;
-  eq("capture: other settings leave the download UI alone", await change({ codec: { newValue: "small" } }), []);
+  eq("capture: other settings leave the download UI alone", await change({ overlayPos: { newValue: "bl" } }), []);
   eq("capture: a change outside local storage leaves the download UI alone", await change({ autoCapture: { newValue: false } }, "sync"), []);
 }
 
@@ -470,34 +470,40 @@ function fakeClock() {
   const chrome = inert({
     runtime: inert({ connectNative: port }),
     tabs: inert({ get: async (id) => ({ url: "https://site/page", id }) }),
-    storage: inert({ local: inert({ get: async (d) => ({ ...d, codec: "small" }) }) }),
+    storage: inert({ local: inert({ get: async (d) => d }) }),
     cookies: inert({ getAll: async () => [{ name: "s", value: "1", domain: "cdn", path: "/" }] }),
   });
   const { ctx } = loadBackground(chrome);
   const strip = ({ reqId, ...m }) => m;
   await ctx.edm("add", "https://cdn/v.mp4", 4, { quality: 720 });
-  eq("edm: add carries the tab's page as referrer and the browser's cookies, and no codec",
+  eq("edm: add carries the tab's page as referrer and the browser's cookies",
     strip(sent.pop()), { cmd: "add", url: "https://cdn/v.mp4", referrer: "https://site/page", userAgent: "UA", cookie: "s=1", quality: 720 });
   await ctx.edm("streams", "https://cdn/master.m3u8", 4);
-  eq("edm: streams carries the browser context and the codec setting",
-    strip(sent.pop()), { cmd: "streams", url: "https://cdn/master.m3u8", referrer: "https://site/page", userAgent: "UA", cookie: "s=1", codec: "small" });
+  eq("edm: streams carries the browser context",
+    strip(sent.pop()), { cmd: "streams", url: "https://cdn/master.m3u8", referrer: "https://site/page", userAgent: "UA", cookie: "s=1" });
   await ctx.edm("formats", "https://vimeo.com/1", 4, { audioTags: null });
-  eq("edm: formats carries the codec and the track it was given, without browser cookies",
-    strip(sent.pop()), { cmd: "formats", url: "https://vimeo.com/1", codec: "small", audioTags: null });
+  eq("edm: formats carries the track it was given, without browser cookies",
+    strip(sent.pop()), { cmd: "formats", url: "https://vimeo.com/1", audioTags: null });
   answer = (m) => (m.cookies ? { ok: true } : { ok: false, needLogin: true });
   sent.length = 0;
   const r = await ctx.edm("addPage", "https://vimeo.com/1", 4);
   eq("edm: a page that needs a login is asked again with the login session", [r.ok, sent.length, !!sent[0].cookies, sent[1].cookies?.startsWith("# Netscape")], [true, 2, false, true]);
 }
 
-// ---- the message router and the context menu, with a host that answers every message
+// ---- the message router and the context menu, with a host that answers every message (unsized: a page sent without a quality
+// lists no video size)
 {
   const sent = [];
+  let unsized = false;
   let onMessage, onMenu;
   const port = () => {
     const p = {
       onMessage: { addListener: (f) => { p.f = f; } }, onDisconnect: { addListener() {} }, disconnect() {},
-      postMessage(m) { if (m.cmd !== "log") sent.push(m); Promise.resolve().then(() => p.f({ reqId: m.reqId, ok: true, title: "T" })); },
+      postMessage(m) {
+        if (m.cmd !== "log") sent.push(m);
+        const reply = unsized && m.cmd === "addPage" && m.quality === undefined ? { ok: false, qualityUnknown: true, error: "no sizes" } : { ok: true, title: "T" };
+        Promise.resolve().then(() => p.f({ reqId: m.reqId, ...reply }));
+      },
     };
     return p;
   };
@@ -545,12 +551,15 @@ function fakeClock() {
   await ask({ type: "pageSource", url: "https://cdn.example.com/v.mp4" }, page4);
   eq("router: the player's source, once reported by the page, is sent", await sends(ask({ type: "downloadBest", pageUrl: "https://example.com/page", hint: "https://cdn.example.com/v.mp4" }, page4)), [{ cmd: "add", url: "https://cdn.example.com/v.mp4" }]);
   const quality = async (p) => { sent.length = 0; await p; return sent.map((m) => [m.cmd, m.url, m.quality]); };
-  stored.directQuality = 720;
-  eq("router: downloadDirect sends the page with the chosen quality", await quality(ask({ type: "downloadDirect", pageUrl: "https://x.com/u/status/1", hint: "", tabId: 4 })), [["addPage", "https://x.com/u/status/1", 720]]);
-  eq("router: downloadDirect sends a detected source with the chosen quality", await quality(ask({ type: "downloadDirect", pageUrl: "https://example.com/page", hint: "https://cdn.example.com/v.mp4" }, page4)), [["add", "https://cdn.example.com/v.mp4", 720]]);
-  stored.directQuality = 0;
-  eq("router: downloadDirect at Highest sends no quality", await quality(ask({ type: "downloadDirect", pageUrl: "https://x.com/u/status/1", hint: "", tabId: 4 })), [["addPage", "https://x.com/u/status/1", undefined]]);
-  delete stored.directQuality;
+  eq("router: downloadDirect sends the page without a quality (EDM's default applies)", await quality(ask({ type: "downloadDirect", pageUrl: "https://x.com/u/status/1", hint: "", tabId: 4 })), [["addPage", "https://x.com/u/status/1", undefined]]);
+  eq("router: downloadDirect sends a detected source without a quality", await quality(ask({ type: "downloadDirect", pageUrl: "https://example.com/page", hint: "https://cdn.example.com/v.mp4" }, page4)), [["add", "https://cdn.example.com/v.mp4", undefined]]);
+  unsized = true;
+  sent.length = 0;
+  const direct = await ask({ type: "downloadDirect", pageUrl: "https://x.com/u/status/1", hint: "", tabId: 4 });
+  eq("router: downloadDirect answers qualityUnknown for a page that lists no video size", [sent.length, direct.qualityUnknown], [1, true]);
+  eq("router: downloadBest takes a page that lists no video size at its best", await quality(ask({ type: "downloadBest", pageUrl: "https://x.com/u/status/1", hint: "", tabId: 4 })),
+    [["addPage", "https://x.com/u/status/1", undefined], ["addPage", "https://x.com/u/status/1", 0]]);
+  unsized = false;
   await ask({ type: "pageSource", url: "https://cdn.example.com/other.mp4", tabId: 5 }, page4);
   eq("router: a content script reports sources only for its own tab", [!!session.t4?.["https://cdn.example.com/other.mp4"], session.t5], [true, undefined]);
 
@@ -595,10 +604,10 @@ function fakeClock() {
 
 // ---- the quality menu through the router: a row's id is all a caller sends back, whether the popup or the page button asks
 {
-  let onMessage, onUpdated, onRemoved, codec = "compat";
+  let onMessage, onUpdated, onRemoved;
   const chrome = inert({
     runtime: inert({ getURL: () => "chrome-extension://me/", onMessage: { addListener: (f) => { onMessage = f; } } }),
-    storage: inert({ local: inert({ get: async (d) => ({ ...d, codec }) }) }),
+    storage: inert({ local: inert({ get: async (d) => d }) }),
     tabs: inert({ onUpdated: { addListener: (f) => { onUpdated = f; } }, onRemoved: { addListener: (f) => { onRemoved = f; } } }),
   });
   const { ctx } = loadBackground(chrome);
@@ -635,10 +644,6 @@ function fakeClock() {
   calls.length = 0;
   await ask({ type: "formats", pageUrl: "https://site/watch" }, page);
   eq("menu: the page button gets the menu the popup already built for its tab", calls.length, 0);
-  codec = "small";
-  await ask({ type: "formats", pageUrl: "https://site/watch" }, page);
-  eq("menu: a codec change builds the menu again", cmds().length, 2);
-  codec = "compat";
 
   streamsEngine = "ytdlp";
   const y = await ask({ type: "formats", pageUrl: "https://site/watch", fresh: true }, page);

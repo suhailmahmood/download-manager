@@ -156,6 +156,21 @@ static class ExtractionTests
             catch (Exception e) { ok = false; res = e.Message; }
             test.Check("file names: long extension, emoji cut, reserved names", ok, $"{longExt.Length} {res}");
         }
+        {
+            using var r = new HttpResponseMessage { Content = new ByteArrayContent(Array.Empty<byte>()) };
+            r.Content.Headers.ContentType = new("video/mp4");
+            var byUrl = Naming.FromResponse(r, new Uri("http://h/files/a.pdf"), null, "my.report");
+            var byType = Naming.FromResponse(r, new Uri("http://h/get"), null, "clip");
+            var named = Naming.FromResponse(r, new Uri("http://h/files/a.pdf"), "given.bin", "clip");
+            var tar = Naming.FromResponse(r, new Uri("http://h/files/src-1.2.tar.gz"), null, "source");
+            test.Check("file names: a stem gets the extension the download finds after the whole stem, a compressed tar's both parts; a full name wins",
+                byUrl == "my.report.pdf" && byType == "clip.mp4" && tar == "source.tar.gz" && named == "given.bin", $"{byUrl}|{byType}|{tar}|{named}");
+            test.Check("file names: a typed stem loses the spaces and dots Windows drops from a name's end",
+                Naming.Stem(" clip. ") == "clip" && Naming.Stem("a.b") == "a.b" && Naming.Stem(" . ") == null && Naming.Stem(null) == null);
+            var stemJob = new DownloadJob(new DownloadRequest { Url = "http://h/x", FileStem = "notes" }, new AppConfig());
+            test.Check("file names: a job named by a stem matches a new link's name with any extension, not another name",
+                DownloadManager.HasName(stemJob, "notes.pdf") && DownloadManager.HasName(stemJob, "NOTES.tar.gz") && !DownloadManager.HasName(stemJob, "notes2.pdf"));
+        }
 
         // page titles: leading engagement counts (Facebook reels) are dropped
         {
@@ -219,13 +234,56 @@ static class ExtractionTests
                     held1.State == JobState.Paused && held.SequenceEqual(new[] { true, false, false }), string.Join(",", held));
             }
 
-            var r2 = await intake.AddAsync(new[] { page }, new IntakeOptions { Start = false, Connections = 3, Codec = "av1", AudioTags = "lang=en", Cookies = "c" });
+            var r2 = await intake.AddAsync(new[] { page }, new IntakeOptions { Start = false, Connections = 3, Codec = AppConfig.CodecSmall, AudioTags = "lang=en", Cookies = "c" });
             test.Check("intake: a video page goes through yt-dlp with the options", r2.Added.Count == 1 && fake.Calls.Count == 1 && fake.Calls[0].Url == page
                 && r2.Added[0].Page?.Title == "fake title" && r2.Added[0].Job.Url == "http://media.invalid/v.mp4" && r2.Added[0].Job.Request.Connections == 3 && r2.Added[0].Job.Request.Referrer == page);
             var r3 = await intake.AddAsync(new[] { "http://h.invalid/page.html" }, new IntakeOptions { Start = false, AsPage = true });
             test.Check("intake: AsPage sends any link to yt-dlp", r3.Added.Count == 1 && fake.Calls.Count == 2);
             var r4 = await intake.AddAsync(new[] { "https://www.youtube.com/watch?v=file" }, new IntakeOptions { Start = false, AsPage = false });
             test.Check("intake: AsPage=false keeps a video-site link a plain file", r4.Added.Count == 1 && fake.Calls.Count == 2 && r4.Added[0].Page == null);
+
+            {
+                // the codec and quality settings: what a page added without them gets, and what the browser's requests get
+                const string Pick = """
+                  {"title":"q","duration":10,"formats":[
+                  {"format_id":"299","url":"http://media.invalid/299.mp4","ext":"mp4","vcodec":"avc1.64002a","acodec":"none","height":1080,"tbr":300},
+                  {"format_id":"399","url":"http://media.invalid/399.mp4","ext":"mp4","vcodec":"av01.0.08M.08","acodec":"none","height":1080,"tbr":200},
+                  {"format_id":"136","url":"http://media.invalid/136.mp4","ext":"mp4","vcodec":"avc1.4d401f","acodec":"none","height":720,"tbr":100},
+                  {"format_id":"140","url":"http://media.invalid/140.m4a","ext":"m4a","vcodec":"none","acodec":"mp4a.40.2","tbr":128}]}
+                  """;
+                using var qm = new DownloadManager(test.Cfg(test.Dir("intake-quality")), persist: false);
+                var qi = new Intake(qm, new PageInfo(qm.Config, new FakeYtDlp { Answer = (_, _) => FakeYtDlp.Ok(Pick) }, logFile: log));
+                async Task<string> Url(IntakeOptions o) => (await qi.AddAsync(new[] { "https://www.youtube.com/watch?v=q" }, o)).Added[0].Job.Url;
+                test.Check("settings: the codec is 'small' and the quality the highest by default", qm.Config.VideoCodec == AppConfig.CodecSmall && qm.Config.VideoQuality == 0);
+                test.Check("settings: a page takes the configured codec", (await Url(new() { Start = false })).Contains("/399."));
+                qm.Config.VideoCodec = AppConfig.CodecCompat;
+                test.Check("settings: a changed codec setting is followed", (await Url(new() { Start = false })).Contains("/299."));
+                test.Check("settings: a codec given with the page wins over the setting", (await Url(new() { Start = false, Codec = AppConfig.CodecSmall })).Contains("/399."));
+                qm.Config.VideoQuality = 720;
+                test.Check("settings: a page takes the configured quality", (await Url(new() { Start = false })).Contains("/136."));
+                test.Check("settings: a quality given with the page wins over the setting", (await Url(new() { Start = false, MaxQuality = 0 })).Contains("/299."));
+                test.Check("settings: a row of the quality menu wins over the setting", (await Url(new() { Start = false, FormatId = "399" })).Contains("/399."));
+                var stemmed = (await qi.AddAsync(new[] { "https://www.youtube.com/watch?v=q" }, new IntakeOptions { Start = false, FileStem = "clip.v2", FormatId = FormatChooser.AudioId })).Added[0].Job.Request.FileName; // a format no check above added
+                test.Check("intake: a page's typed stem gets the extension of the format it downloads", stemmed == "clip.v2.m4a", stemmed ?? "");
+                // the browser's requests, each for a page no check above added (an added page is not added again)
+                var srv = new IpcServer(qm, intake: qi);
+                async Task<string?> Sent(string video, string extra = "") =>
+                    qm.Find((string?)(await srv.RespondAsync("{\"cmd\":\"addPage\",\"url\":\"https://www.youtube.com/watch?v=" + video + "\",\"start\":false" + extra + "}")).AsObject()["id"] ?? "")?.Url;
+                test.Check("settings: the browser's page gets the configured quality", (await Sent("b"))?.Contains("/136.") == true);
+                test.Check("settings: a quality sent with the browser's page wins over the setting", (await Sent("c", ",\"quality\":0"))?.Contains("/299.") == true);
+                qm.Config.VideoQuality = 0;
+                test.Check("settings: the browser's page gets the configured codec", (await Sent("d"))?.Contains("/299.") == true);
+                qm.Config.VideoCodec = AppConfig.CodecSmall;
+                test.Check("settings: the browser's page follows a changed codec setting", (await Sent("e"))?.Contains("/399.") == true);
+                async Task<string?> FirstRow() => (string?)(await srv.RespondAsync("{\"cmd\":\"formats\",\"url\":\"https://www.youtube.com/watch?v=q\"}"))["items"]?[0]?["id"];
+                var small = await FirstRow();
+                qm.Config.VideoCodec = AppConfig.CodecCompat;
+                var compat = await FirstRow();
+                test.Check("settings: the browser's quality menu follows the codec setting", small == "399" && compat == "299", $"{small} {compat}");
+                async Task<int?> StreamQuality(string extra) =>
+                    qm.Find((string?)(await srv.RespondAsync("{\"cmd\":\"add\",\"url\":\"http://h.invalid/s" + extra.Length + ".m3u8\",\"start\":false" + extra + "}")).AsObject()["id"] ?? "")?.Request.Quality;
+                test.Check("settings: a stream added without a quality leaves it to the setting; a sent one is kept", await StreamQuality("") == null && await StreamQuality(",\"quality\":0") == 0);
+            }
 
             fake.Answer = (url, _) => url.Contains("bad") ? FakeYtDlp.Fail("ERROR: [generic] Unsupported URL: " + url) : FakeYtDlp.Ok();
             var r5 = await intake.AddAsync(new[] { "https://www.youtube.com/watch?v=bad", "http://h.invalid/ok.bin" }, new IntakeOptions { Start = false });
@@ -249,6 +307,10 @@ static class ExtractionTests
             var rn = await intake.AddAsync(new[] { "http://h.invalid/n1.bin" }, new IntakeOptions { Start = false, FileName = " my.bin " });
             var rm = await intake.AddAsync(new[] { "http://h.invalid/n2.bin", "http://h.invalid/n3.bin" }, new IntakeOptions { Start = false, FileName = "same.bin" });
             test.Check("intake: a file name applies to a single link only", rn.Added[0].Job.Request.FileName == "my.bin" && rm.Added.All(a => a.Job.Request.FileName == null));
+            var rs = await intake.AddAsync(new[] { "http://h.invalid/s1.bin" }, new IntakeOptions { Start = false, FileStem = " notes.v2 " });
+            var rss = await intake.AddAsync(new[] { "http://h.invalid/s2.bin", "http://h.invalid/s3.bin" }, new IntakeOptions { Start = false, FileStem = "same" });
+            test.Check("intake: a file's typed stem waits for the download's extension, for a single link only",
+                rs.Added[0].Job.Request is { FileStem: "notes.v2", FileName: null } && rss.Added.All(a => a.Job.Request.FileStem == null));
 
             var rb = await intake.AddAsync(new[] { "http://cdn.example.co.uk/p1.png", "http://cdn.example.co.uk/p2.png", "ftp://bad/p3.png" }, new IntakeOptions { Start = false, Batch = true });
             var ids = rb.Added.Select(a => a.Job.Request.BatchId).Distinct().ToList();

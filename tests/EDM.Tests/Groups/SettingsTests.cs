@@ -31,6 +31,16 @@ static class SettingsTests
             bool threw = false;
             try { c.Apply(J("{\"connections\":5,\"speedLimitKBps\":\"fast\"}")); } catch (Exception) { threw = true; }
             test.Check("config Apply: a value of the wrong type is refused and nothing is applied", threw && c.Connections == 1 && c.SpeedLimitKBps == 300, $"{c.Connections} {c.SpeedLimitKBps}");
+            c.Apply(J("{\"videoCodec\":\"compat\",\"videoQuality\":720}"));
+            test.Check("config Apply: video codec and quality", c.VideoCodec == AppConfig.CodecCompat && c.VideoQuality == 720);
+            err = null;
+            try { c.Apply(J("{\"videoQuality\":360,\"videoCodec\":\"av1\"}")); } catch (ArgumentException e) { err = e.Message; }
+            test.Check("config Apply: an unknown codec is refused and nothing is applied", err != null && c.VideoCodec == AppConfig.CodecCompat && c.VideoQuality == 720, err ?? "no error");
+            err = null;
+            try { c.Apply(J("{\"videoCodec\":\"small\",\"videoQuality\":900}")); } catch (ArgumentException e) { err = e.Message; }
+            test.Check("config Apply: a quality not in the list is refused and nothing is applied", err != null && c.VideoCodec == AppConfig.CodecCompat && c.VideoQuality == 720, err ?? "no error");
+            var loaded = new AppConfig { VideoCodec = "av1", VideoQuality = 900 }; // what Load does with a hand-edited settings.json
+            test.Check("config: an unknown codec or quality becomes the default", loaded.VideoCodec == AppConfig.CodecSmall && loaded.VideoQuality == 0);
             c.Apply(J("{\"ffmpegPath\":\"\",\"cookiesFile\":\"\"}"));
             test.Check("config Apply: empty path clears to automatic", c.FfmpegPath == "" && c.CookiesFile == "" && c.YtDlpPath == yExe);
             c.FfmpegPath = fExe;
@@ -115,12 +125,13 @@ static class SettingsTests
 
             draft.DownloadDir = "%EDM_TEST_DRAFT%\\new";
             draft.Connections = "12"; draft.MaxConcurrentJobs = "x"; draft.SpeedLimitKBps = "250"; draft.UseServerFileTime = true; draft.KeepAwake = false;
+            draft.VideoCodec = AppConfig.CodecCompat; draft.VideoQuality = 1080;
             draft.Commit(mgr);
             var saved = AppConfig.Load(dataDir);
             test.Check("draft: commit applies to the running manager", mgr.Config is { Connections: 12, MaxConcurrentJobs: 4, SpeedLimitKBps: 250, UseServerFileTime: true, KeepAwake: false }
                 && mgr.Config.DownloadDir == Path.Combine(dir, "new") && mgr.Limiter.BytesPerSecond == 250 * 1024);
             test.Check("draft: commit saves settings.json in the manager's data folder", saved.Connections == 12 && saved.SpeedLimitKBps == 250 && saved.UseServerFileTime && !saved.KeepAwake
-                && saved.DownloadDir == Path.Combine(dir, "new"));
+                && saved.DownloadDir == Path.Combine(dir, "new") && saved.VideoCodec == AppConfig.CodecCompat && saved.VideoQuality == 1080);
             test.Check("draft: local choices with no file keep the saved setting, a working choice is saved", saved.FfmpegPath == found && saved.YtDlpPath == "" && saved.DenoPath == gone, $"{saved.FfmpegPath}|{saved.YtDlpPath}|{saved.DenoPath}");
 
             // the config accepts only EDM's real tools folder as a path whose file may be missing

@@ -178,7 +178,7 @@ function warmRelay() {
 // ms: the deadline. Commands that run yt-dlp get more time than the engine's own limits (140 s per page request, two 20 s steps for
 //   a stream's menu); the rest also cover starting the engine.
 // browser: the tab's page as referrer, the browser's user agent and its cookies for the address, as the browser would fetch it.
-// page: the codec setting and the player's YouTube audio track, plus the page's login session when EDM answers needLogin.
+// page: the player's YouTube audio track, plus the page's login session when EDM answers needLogin.
 // menu: asked for before anything is clicked, so a player track that cannot be read is not worth a toast.
 // Capture (capture.js) sends its own "add", with the headers of the browser's request.
 const SLOW_MS = 150000, FAST_MS = 30000;
@@ -202,8 +202,8 @@ async function edm(cmd, url, tabId = -1, extra = {}) {
   }
   elog("edm", `${cmd} ${furl(url)} tab ${tabId}${extra.formatId ? " format " + extra.formatId : ""}${c.browser ? " (browser context attached)" : ""}`);
   if (!c.page) return native({ ...msg, ...extra });
-  const [codec, audio] = await Promise.all([setting("codec"), "audioTags" in extra ? {} : ytAudioExtra(url, tabId, !!c.menu)]);
-  msg = { ...msg, codec, ...audio, ...extra };
+  const audio = "audioTags" in extra ? {} : await ytAudioExtra(url, tabId, !!c.menu);
+  msg = { ...msg, ...audio, ...extra };
   // anonymous first, on every site; the login session goes along only when EDM asks for it
   let r = await native(msg);
   if (!r.ok && r.needLogin) {

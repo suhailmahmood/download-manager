@@ -45,6 +45,8 @@ static class WorkspaceTests
 
             var nm = DownloadWorkspace.StreamName(new DownloadRequest { Url = "http://h/x/master.m3u8", FileName = "Show.m3u8" }, ".ts", ".m3u8");
             test.Check("workspace: stream name swaps a playlist extension", nm == "Show.ts", nm);
+            var st = DownloadWorkspace.StreamName(new DownloadRequest { Url = "http://h/x/master.m3u8", FileStem = "My.Show" }, ".ts", ".m3u8");
+            test.Check("workspace: a stream named by a stem gets the stream's extension after the whole stem", st == "My.Show.ts", st);
         }
     }
 

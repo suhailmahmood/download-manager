@@ -121,12 +121,12 @@ function downloadFromPage(url, tabId) {
 }
 
 // The popup and the page button on a page with no quality list, and with "Download directly" on: the site's own download link, else
-// the best source the page shows, else the tab's own address when it is a media file or an HLS playlist, else the extractor. quality
-// (above 0) is the most quality to take, sent as `quality` with the page or the stream; a page that lists no video size then answers
-// qualityUnknown, and the caller shows the quality menu instead.
-async function downloadBest(tabId, pageUrlHint, hint, quality = 0) {
-  elog("menu", `download without the quality menu: page ${furl(pageUrlHint)}, tab ${tabId}, ${quality ? `up to ${quality}p` : "best quality"}`);
-  const q = quality > 0 ? { quality } : {};
+// the best source the page shows, else the tab's own address when it is a media file or an HLS playlist, else the extractor.
+// EDM takes the page or the stream at its default video quality, and a page that lists no video size then answers qualityUnknown;
+// best sends quality 0, the best one.
+async function downloadBest(tabId, pageUrlHint, hint, best = false) {
+  elog("menu", `download without the quality menu: page ${furl(pageUrlHint)}, tab ${tabId}, ${best ? "best quality" : "EDM's default quality"}`);
+  const q = best ? { quality: 0 } : {};
   const tabUrl = (await tabOf(tabId)).url || "";
   const fileLink = filePageLink(pageUrlHint, tabUrl);
   if (fileLink) return edm("add", fileLink, tabId);
@@ -169,7 +169,8 @@ async function downloadStream(tabId, source, choice, engine) {
 // ---- the quality menu. Each row's id is the whole way back to its download: the page a row was extracted from, or the
 // playlist it was read from and who listed it. The popup and the page button send that id back as it is (`choice`), and only
 // this script reads it, so neither caller knows how a row is routed.
-// A menu depends on the page (for a stream, the tab whose playlist it is), the codec setting and the player's YouTube audio track.
+// A menu depends on the page (for a stream, the tab whose playlist it is) and the player's YouTube audio track. EDM's codec setting
+// is not part of the key: after it changes, a kept menu lists the old codec until it expires.
 // The callers ask on every open; one menu is built per key and kept for 8 minutes, a failed one for 15 s (the player may not have
 // requested its playlist yet). fresh builds it again. Kept in memory only: after the worker restarts, the engine's own cache keeps
 // a rebuild cheap.
@@ -178,14 +179,14 @@ const menus = new Map();
 async function qualityMenu(pageUrl, tabId, fresh = false) {
   const url = pageKey(pageUrl);
   const page = isVideoPage(url);
-  const [codec, audio] = await Promise.all([setting("codec"), page ? ytAudioExtra(url, tabId, true) : {}]);
+  const audio = page ? await ytAudioExtra(url, tabId, true) : {};
   const audioTags = audio.audioTags ?? null;
-  const key = JSON.stringify(page ? [url, codec, audioTags] : [tabId, url, codec]);
+  const key = JSON.stringify(page ? [url, audioTags] : [tabId, url]);
   const now = Date.now();
   for (const [k, e] of menus) if (now > e.until) menus.delete(k);
   let e = menus.get(key);
   if (fresh || !e) {
-    elog("menu", `${fresh ? "rebuilding" : "building"} the quality list for ${furl(url)} (${page ? "video page" : "stream"}, tab ${tabId}, codec ${codec}, audio ${audioTags ?? "original"})`);
+    elog("menu", `${fresh ? "rebuilding" : "building"} the quality list for ${furl(url)} (${page ? "video page" : "stream"}, tab ${tabId}, audio ${audioTags ?? "original"})`);
     e = { until: now + MENU_MS, tabId: page ? null : tabId };
     const t0 = Date.now();
     e.menu = buildMenu(url, page, tabId, audioTags)
@@ -239,8 +240,12 @@ const HANDLERS = {
   },
   formats: (m, tabId) => qualityMenu(m.pageUrl, tabId, !!m.fresh),
   downloadFormat: (m, tabId) => downloadChoice(m.choice, tabId),
-  downloadBest: (m, tabId) => downloadBest(tabId, m.pageUrl, m.hint),
-  downloadDirect: async (m, tabId) => downloadBest(tabId, m.pageUrl, m.hint, Number(await setting("directQuality")) || 0),
+  // the page has no quality menu to show instead, so one that lists no video size is taken at its best
+  downloadBest: async (m, tabId) => {
+    const r = await downloadBest(tabId, m.pageUrl, m.hint);
+    return r.qualityUnknown ? downloadBest(tabId, m.pageUrl, m.hint, true) : r;
+  },
+  downloadDirect: (m, tabId) => downloadBest(tabId, m.pageUrl, m.hint),
   // a press on a file link: the download that may follow does not wait for edm.exe to launch
   warm: () => { warmRelay(); return OK; },
   skipKey: async (m) => { await setSkipKey(!!m.down); return OK; },

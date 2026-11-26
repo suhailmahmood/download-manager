@@ -70,6 +70,18 @@
                             <TextBox x:Name="DirBox" Padding="8,6" app:PathInput.Kind="Folder" />
                         </DockPanel>
                         <TextBlock x:Name="DirNote" FontSize="12" Foreground="{DynamicResource FgFaintBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
+
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="Video codec" Style="{StaticResource FieldLabel}" />
+                                <ComboBox x:Name="CodecBox" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                <TextBlock Text="Default video quality" Style="{StaticResource FieldLabel}" />
+                                <ComboBox x:Name="VideoQualityBox" />
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
                 </Border>
                 <Border x:Name="PageBehavior" Visibility="Collapsed" Style="{StaticResource Card}" Padding="16">

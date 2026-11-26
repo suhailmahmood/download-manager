@@ -12,7 +12,7 @@ static class IpcTests
             foreach (var local in new[] { "list", "pause", "resume", "remove", "getConfig", "setConfig", "show" })
                 test.Check($"native host refuses {local}", !Protocol.Sanitize(J($"{{\"cmd\":\"{local}\"}}"), out _));
             test.Check("native host lets addPage through", Protocol.Sanitize(J("{\"cmd\":\"addPage\",\"url\":\"http://x\"}"), out _));
-            var fm = J("{\"cmd\":\"formats\",\"url\":\"https://www.youtube.com/watch?v=a\",\"codec\":\"compat\",\"audioTags\":\"acont=dubbed-auto:lang=de\"}");
+            var fm = J("{\"cmd\":\"formats\",\"url\":\"https://www.youtube.com/watch?v=a\",\"audioTags\":\"acont=dubbed-auto:lang=de\"}");
             test.Check("native host lets audioTags through for formats", Protocol.Sanitize(fm, out _) && (string?)fm["audioTags"] == "acont=dubbed-auto:lang=de");
         }
     }
@@ -53,7 +53,7 @@ static class IpcTests
             test.Check("ipc connections sets a job's connections", Ok(await Ask($"{{\"cmd\":\"connections\",\"id\":\"{id}\",\"n\":3}}")) && mgr.Find(id)!.Request.Connections == 3);
             test.Check("ipc pause and resume on an unknown id are ok no-ops", Ok(await Ask("{\"cmd\":\"pause\",\"id\":\"zzz\"}")) && Ok(await Ask("{\"cmd\":\"resume\",\"id\":\"zzz\"}")));
             var gc = await Ask("{\"cmd\":\"getConfig\"}");
-            test.Check("ipc getConfig shape", Ok(gc) && new[] { "connections", "downloadDir", "speedLimitKBps", "maxConcurrentJobs" }.All(k => gc.ContainsKey(k)) && gc.Count == 5);
+            test.Check("ipc getConfig shape", Ok(gc) && new[] { "connections", "downloadDir", "speedLimitKBps", "maxConcurrentJobs", "videoCodec", "videoQuality" }.All(k => gc.ContainsKey(k)) && gc.Count == 7);
             var sc2 = await Ask("{\"cmd\":\"setConfig\",\"connections\":999,\"speedLimitKBps\":120,\"maxConcurrentJobs\":0}");
             test.Check("ipc setConfig clamps, applies the limit and replies with the new config",
                 (int)sc2["connections"]! == 64 && (int)sc2["maxConcurrentJobs"]! == 1 && (int)sc2["speedLimitKBps"]! == 120 && mgr.Limiter.BytesPerSecond == 120 * 1024);

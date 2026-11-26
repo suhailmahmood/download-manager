@@ -8,6 +8,8 @@ public sealed class DownloadRequest
     public string? Cookie { get; set; }
     public Dictionary<string, string> Headers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public string? FileName { get; set; }
+    /// <summary>Without <see cref="FileName"/>: the file's name without its extension. The extension is the one the download finds (from the server's name for it, the address or the content type).</summary>
+    public string? FileStem { get; set; }
     public string? OutputDir { get; set; }
     /// <summary>0 = use configured value for the host.</summary>
     public int Connections { get; set; }
@@ -19,8 +21,8 @@ public sealed class DownloadRequest
     /// deliver video, and how the browser extension reports them.
     /// </summary>
     public string? AudioUrl { get; set; }
-    /// <summary>For an HLS master playlist: the quality to download, the most it may be (see <see cref="HlsPlaylist.Select"/>); 0 for the stream's own best.</summary>
-    public int Quality { get; set; }
+    /// <summary>For an HLS master playlist: the quality to download, the most it may be (see <see cref="HlsPlaylist.Select"/>); 0 for the stream's own best, null for <see cref="EDM.Settings.AppConfig.VideoQuality"/>.</summary>
+    public int? Quality { get; set; }
     /// <summary>Set when the download belongs to a batch (numbered links). Lets the UI show one batch alone and notify once.</summary>
     public string? BatchId { get; set; }
     public string? BatchName { get; set; }

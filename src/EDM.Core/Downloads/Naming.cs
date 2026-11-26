@@ -50,7 +50,8 @@ static class Naming
         return reserved ? "_" + s : s;
     }
 
-    public static string FromResponse(HttpResponseMessage r, Uri finalUri, string? hint)
+    /// <summary>The file's name: <paramref name="hint"/>, else the server's name for it, else the address's last segment; <paramref name="stem"/> replaces all but the extension of the last two.</summary>
+    public static string FromResponse(HttpResponseMessage r, Uri finalUri, string? hint, string? stem = null)
     {
         string? name = hint;
         if (string.IsNullOrWhiteSpace(name))
@@ -72,8 +73,17 @@ static class Naming
         if (string.IsNullOrEmpty(Path.GetExtension(name)) && r.Content.Headers.ContentType?.MediaType is { } mt
             && ExtByMime.TryGetValue(mt, out var ext))
             name += ext;
-        return name;
+        return string.IsNullOrWhiteSpace(hint) && !string.IsNullOrWhiteSpace(stem) ? Sanitize(stem + Extension(name)) : name;
     }
+
+    static readonly string[] TarExt = { ".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst" };
+
+    /// <summary>The extension of <paramref name="name"/>, a compressed tar's two parts together (".tar.gz"); "" when it has none.</summary>
+    public static string Extension(string name) =>
+        TarExt.FirstOrDefault(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase) && name.Length > e.Length) is { } tar ? name[^tar.Length..] : Path.GetExtension(name);
+
+    /// <summary>A typed file name without its extension, trimmed of the spaces and dots Windows drops from a name's end; null when nothing is left.</summary>
+    public static string? Stem(string? typed) => typed?.Trim().TrimEnd('.', ' ') is { Length: > 0 } s ? s : null;
 
     /// <summary>The last segment of <paramref name="u"/>'s path, unescaped and without slashes ("dir" for <c>/dir/</c>); "" for the root.</summary>
     public static string LastSegment(Uri u) => Uri.UnescapeDataString(u.Segments.LastOrDefault()?.Trim('/') ?? "");

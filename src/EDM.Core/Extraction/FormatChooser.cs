@@ -91,15 +91,15 @@ public static class FormatChooser
         return fmts;
     }
 
-    // codec preference: "compat" = H.264 first (plays everywhere, mp4), "small" = AV1 first (smallest files)
+    // codec preference (AppConfig.VideoCodec): "compat" = H.264 first (plays everywhere, mp4), "small" = AV1 first (smallest files)
     static int CodecRank(Fmt f, string codec)
     {
         int avc = f.VCodec.StartsWith("avc1") || (f.VCodec == "" && f.MaybeVideo && f.Ext == "mp4") ? 1 : 0, vp9 = f.VCodec.StartsWith("vp9") || f.VCodec.StartsWith("vp09") ? 1 : 0, av1 = f.VCodec.StartsWith("av01") ? 1 : 0;
-        return codec == "small" ? av1 * 3 + vp9 * 2 + avc : avc * 3 + vp9 * 2 + av1;
+        return codec == AppConfig.CodecSmall ? av1 * 3 + vp9 * 2 + avc : avc * 3 + vp9 * 2 + av1;
     }
     static int ProtoRank(Fmt f) => f.IsPlainHttp ? 2 : 1;
 
-    static int AudioCodecRank(Fmt f, string codec) => codec == "small" ? (f.ACodec.StartsWith("opus") ? 1 : 0) : (f.Ext == "m4a" ? 1 : 0);
+    static int AudioCodecRank(Fmt f, string codec) => codec == AppConfig.CodecSmall ? (f.ACodec.StartsWith("opus") ? 1 : 0) : (f.Ext == "m4a" ? 1 : 0);
 
     static bool IsAudioStream(Fmt f) => f.HasAudio && !f.HasVideo && !f.Id.EndsWith("-drc");
 

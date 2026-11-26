@@ -3,8 +3,8 @@
 
 // Every saved setting with its default; read with setting() so a default is written in one place only.
 // buttonAction: what a press on the popup's or the page's download button does, "menu" (the quality menu) or "direct" (downloads at
-// directQuality without the menu: the most quality, for example 720 for 720p, 0 for the best). Shift+click does the other one.
-var DEFAULTS = { autoCapture: true, codec: "small", ytAudio: "original", overlayPos: "tr", buttonAction: "menu", directQuality: 0 };
+// EDM's default video quality without the menu). Shift+click does the other one.
+var DEFAULTS = { autoCapture: true, ytAudio: "original", overlayPos: "tr", buttonAction: "menu" };
 async function setting(key) { return (await chrome.storage.local.get({ [key]: DEFAULTS[key] }))[key]; }
 
 // A plain audio or video file, by the extension of its address's path: "audio", "video", or "" for anything else. .ts and .aac are

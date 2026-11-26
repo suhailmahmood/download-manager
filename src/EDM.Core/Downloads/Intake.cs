@@ -22,13 +22,16 @@ public sealed class IntakeOptions
     public string? OutputDir { get; set; }
     /// <summary>File name; used only when a single link is added.</summary>
     public string? FileName { get; set; }
+    /// <summary>File name without its extension, which EDM adds (<see cref="DownloadRequest.FileStem"/>); used only when a single link is added.</summary>
+    public string? FileStem { get; set; }
     /// <summary>0 = the configured value for the host.</summary>
     public int Connections { get; set; }
     // video page choices
-    public string Codec { get; set; } = "compat";
+    /// <summary>An <see cref="AppConfig.VideoCodec"/> value; null = the configured one.</summary>
+    public string? Codec { get; set; }
     public string? FormatId { get; set; }
-    /// <summary>Without <see cref="FormatId"/>: the most quality to download (for example 720 for 720p); 0 for the best.</summary>
-    public int MaxQuality { get; set; }
+    /// <summary>Without <see cref="FormatId"/>: the most quality to download (for example 720 for 720p), 0 for the best; null = <see cref="AppConfig.VideoQuality"/>.</summary>
+    public int? MaxQuality { get; set; }
     public string? AudioTags { get; set; }
     /// <summary>Cookies (Netscape format) forwarded by the browser for pages that need a login.</summary>
     public string? Cookies { get; set; }
@@ -95,11 +98,17 @@ public sealed class Intake
         DownloadRequest rq; FormatChooser.Result? page = null;
         if (o.AsPage ?? PageInfo.LooksLikeVideoPage(link))
         {
-            page = await (pages ?? new PageInfo(cfg)).ChooseAsync(new PageQuery(link, o.Cookies, o.Codec, o.AudioTags), o.FormatId, o.Connections, ct, o.MaxQuality).ConfigureAwait(false);
+            page = await (pages ?? new PageInfo(cfg)).ChooseAsync(new PageQuery(link, o.Cookies, o.Codec ?? cfg.VideoCodec, o.AudioTags), o.FormatId, o.Connections, ct, o.MaxQuality ?? cfg.VideoQuality).ConfigureAwait(false);
             rq = page.Request;
         }
         else rq = new DownloadRequest { Url = link, Connections = o.Connections };
         if (!string.IsNullOrWhiteSpace(o.FileName)) rq.FileName = o.FileName.Trim();
+        // a page's extension is known now, from the format it downloads; a file's or a stream's once its download starts
+        if (Naming.Stem(o.FileStem) is { } stem)
+        {
+            if (page != null) rq.FileName = stem + Path.GetExtension(rq.FileName);
+            else rq.FileStem = stem;
+        }
         rq.OutputDir = ExplicitDir(o.OutputDir, cfg);
         return (rq, page);
     }
@@ -119,7 +128,7 @@ public sealed class Intake
         {
             // a file name is for a single link; the batch tag is applied below
             one = o.Copy();
-            one.FileName = null; one.Batch = false; one.BatchName = null;
+            one.FileName = null; one.FileStem = null; one.Batch = false; one.BatchName = null;
         }
         string? batchId = null, batchName = null; DateTime? created = null;
         if (o.Batch && list.Count > 0)

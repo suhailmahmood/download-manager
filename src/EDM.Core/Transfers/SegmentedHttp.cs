@@ -172,7 +172,7 @@ sealed class SegmentedHttp(IJobRun run, HttpResume resume, Action<SourceProblem>
                 && !Path.GetExtension(run.FilePath).Equals(".htm", StringComparison.OrdinalIgnoreCase))
                 guard(SourceProblem.WebPage);
 
-            var name = Naming.FromResponse(probe.Response, probe.FinalUri, rq.FileName);
+            var name = Naming.FromResponse(probe.Response, probe.FinalUri, rq.FileName, rq.FileStem);
             var dir = rq.OutputDir ?? cfg.DownloadDir;
 
             // ---- resume (same job, or the same URL fetched again) or fresh start

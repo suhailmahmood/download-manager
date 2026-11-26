@@ -9,7 +9,7 @@ static partial class Hls
         Uri? audioUri = null; // separate audio rendition (EXT-X-MEDIA), muxed with the video
         for (int depth = 0; pl.IsMaster; depth++)
         {
-            var variant = pl.Select(rq.Quality);
+            var variant = pl.Select(rq.Quality ?? cfg.VideoQuality);
             if (variant == null || depth > 3) throw new InvalidDataException("HLS master playlist has no variants");
             audioUri ??= pl.AudioFor(variant);
             baseUri = variant.Url;

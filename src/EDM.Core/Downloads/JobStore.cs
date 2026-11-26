@@ -200,7 +200,7 @@ sealed class JobStore
         var cache = _sealed.GetValue(r, _ => new SealCache());
         return new DownloadRequest
         {
-            Url = r.Url, Referrer = r.Referrer, UserAgent = r.UserAgent, FileName = r.FileName, OutputDir = r.OutputDir,
+            Url = r.Url, Referrer = r.Referrer, UserAgent = r.UserAgent, FileName = r.FileName, FileStem = r.FileStem, OutputDir = r.OutputDir,
             Connections = r.Connections, SpeedLimitKBps = r.SpeedLimitKBps, AudioUrl = r.AudioUrl, Quality = r.Quality, BatchId = r.BatchId, BatchName = r.BatchName,
             Cookie = cache.Cookie(r.Cookie), Headers = cache.Headers(r.Headers),
         };

@@ -5,7 +5,8 @@
   @media (prefers-color-scheme:dark){:root{--bg:#1e2128;--fg:#e6e6e6;--muted:#9aa0aa;--line:#323744;--err:#ff8a8a;--field:#2a2e38;--fieldfg:#e6e6e6;--border:#4a5060;--btn:#2f3440}}
   body{font:13px system-ui,sans-serif;width:380px;overflow-x:hidden;margin:0;padding:12px;color:var(--fg);background:var(--bg)}
   h4{margin:14px 0 6px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-  .setting{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+  h4 ~ h4{border-top:1px solid var(--line);padding-top:12px}
+  .setting{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0}
   button,input,select{color:var(--fieldfg);background:var(--field);border:1px solid var(--border);border-radius:4px}
   button{cursor:pointer;background:var(--btn)}
   select{padding:3px 4px}
@@ -34,17 +35,12 @@
 <div class="setting"><label style="flex:1"><input id="auto" type="checkbox"> Take over browser downloads (clicks on file links)</label></div>
 
 <h4>Video Settings</h4>
-<div class="setting"><span>Video codec preference</span>
-  <select id="codec"><option value="small">Smallest (AV1)</option><option value="compat">Compatible (H.264, mp4)</option></select></div>
 <div class="setting"><span>Audio track (YouTube only)</span>
   <select id="ytaudio"><option value="original">Original (default)</option><option value="player">Follow the player</option></select></div>
 
 <h4>Download button</h4>
 <div class="setting"><span>On click</span>
   <select id="action"><option value="menu">Show quality menu</option><option value="direct">Download directly</option></select></div>
-<div class="setting"><span>Quality</span>
-  <select id="quality"><option value="0">Highest</option><option value="2160">4K (2160p)</option><option value="1440">1440p</option><option value="1080">1080p</option>
-    <option value="720">720p</option><option value="480">480p</option><option value="360">360p</option></select></div>
 <div class="hint" id="shiftNote"></div>
 <div class="setting"><span>Position</span><div class="grid" id="pos"></div></div>
 <script src="common.js"></script>

@@ -9,8 +9,10 @@ public static class Program
 
         edm get <url> [-n N] [-a audioUrl] [-o dir] [-f name] [-r referrer] [-H "Key: value"]...
                                             download in this process (no daemon needed), live progress
-        edm page <url> [-o dir] [-f name]   extract the video from a web page (YouTube, Facebook, X ...) with yt-dlp, then download it
-        edm add <url> [same options]        hand the download to the background engine
+        edm page <url> [-o dir] [-f name] [--codec small|compat]
+                                            extract the video from a web page (YouTube, Facebook, X ...) with yt-dlp, then download it
+                                            at the configured quality; --codec overrides the configured codec
+        edm add <url> [options of get]      hand the download to the background engine
         edm list                            downloads known to the engine
         edm pause|resume <id>
         edm remove <id> [--delete]          --delete also removes partial/finished files
@@ -19,13 +21,17 @@ public static class Program
         edm config dir <path>               default download folder
         edm config limit <KB/s>             global speed limit, 0 = unlimited
         edm config jobs <1-32>              downloads running at once
+        edm config codec <small|compat>     video codec of video pages: small = newer (AV1/VP9), smaller files;
+                                            compat = compatible (H.264), larger files
+        edm config quality <N|0>            default video quality of video pages and streams: 2160, 1440, 1080, 720, 480 or 360,
+                                            0 = highest
         edm config ffmpeg <file|path|own>   ffmpeg.exe used to merge separate audio and video
         edm config ytdlp <file|path|own>    yt-dlp.exe used by "page"
         edm config deno <file|path|own>     deno.exe, the JavaScript runtime yt-dlp uses for YouTube
                                             (path = the copy on PATH, own = EDM's own copy, downloaded by the app)
         edm config cookies <file|none>      cookies.txt for pages that need a login
         edm config host <host> <N|0>        per-host connection override (0 = remove)
-        edm serve                           run the background engine (the extension starts it automatically)
+        edm serve                           run the background engine
         edm install                         register the native messaging host for the EDM extension in Chrome, Edge and Firefox
         edm install --extension-id <id>     register for Chrome and Edge only, allowing the extension with that id
         edm install --firefox-id <id>       register for Firefox only, allowing the add-on with that id
@@ -124,8 +130,22 @@ public static class Program
         return int.TryParse(v, out var n) ? n : throw new ArgumentException($"{a[i - 1]} needs a number, got \"{v}\"");
     }
 
+    /// <summary>The value of option <paramref name="name"/>, taken out of <paramref name="a"/>; null when it is not there.</summary>
+    static string? TakeOption(ref string[] a, string name)
+    {
+        int i = Array.IndexOf(a, name);
+        if (i < 0) return null;
+        var v = Value(a, ref i);
+        a = a.Take(i - 1).Concat(a.Skip(i + 1)).ToArray();
+        return v;
+    }
+
+    static string CodecValue(string v) =>
+        AppConfig.IsVideoCodec(v) ? v : throw new ArgumentException($"--codec must be {AppConfig.CodecSmall} or {AppConfig.CodecCompat}, got \"{v}\"");
+
     static async Task<int> GetAsync(string[] a, bool page = false)
     {
+        var codec = page && TakeOption(ref a, "--codec") is { } c ? CodecValue(c) : null;
         var rq = ParseRequest(a);
         var cfg = LoadConfig();
         if (page)
@@ -133,7 +153,7 @@ public static class Program
             Console.WriteLine("extracting with yt-dlp ...");
             var (prepared, extracted) = await Intake.PrepareAsync(rq.Url, new IntakeOptions
             {
-                AsPage = true, Connections = rq.Connections, OutputDir = rq.OutputDir, FileName = rq.FileName,
+                AsPage = true, Connections = rq.Connections, OutputDir = rq.OutputDir, FileName = rq.FileName, Codec = codec,
             }, cfg, new PageInfo(cfg, attemptTimeout: Timeout.InfiniteTimeSpan));
             Console.WriteLine($"{extracted!.Title}  [{extracted.Description}]");
             rq = prepared;
@@ -210,11 +230,13 @@ public static class Program
             int Int(string v) => int.TryParse(v, out var n) ? n : throw new ArgumentException($"config {a[0]} needs a number, got \"{v}\"");
             switch (a[0])
             {
-                // numbers are clamped by AppConfig.Apply
+                // values are checked or clamped by AppConfig.Apply
                 case "connections": change["connections"] = Int(a[1]); break;
                 case "dir": change["downloadDir"] = Path.GetFullPath(a[1]); break; // relative to this shell, not to the engine's folder
                 case "limit": change["speedLimitKBps"] = Int(a[1]); break;
                 case "jobs": change["maxConcurrentJobs"] = Int(a[1]); break;
+                case "codec": change["videoCodec"] = a[1]; break;
+                case "quality": change["videoQuality"] = Int(a[1]); break;
                 // existence is checked by AppConfig.Apply (in the engine or here); paths are made absolute here because they are relative to this shell
                 case "ffmpeg": change["ffmpegPath"] = ToolSetting(a[1], ToolInstaller.FfmpegExe); break;
                 case "ytdlp": change["ytdlpPath"] = ToolSetting(a[1], ToolInstaller.YtDlpExe); break;
@@ -238,6 +260,8 @@ public static class Program
         Console.WriteLine($"dir         = {cfg.DownloadDir}");
         Console.WriteLine($"limit       = {(cfg.SpeedLimitKBps == 0 ? "none" : cfg.SpeedLimitKBps + " KB/s")}");
         Console.WriteLine($"jobs        = {cfg.MaxConcurrentJobs}");
+        Console.WriteLine($"codec       = {cfg.VideoCodec}");
+        Console.WriteLine($"quality     = {EDM.Presentation.SettingsDraft.QualityLabel(cfg.VideoQuality)}");
         Console.WriteLine($"ytdlp       = {ShowTool(cfg.YtDlpPath, ToolInstaller.YtDlpExe)}");
         Console.WriteLine($"cookies     = {(string.IsNullOrEmpty(cfg.CookiesFile) ? "(none)" : cfg.CookiesFile)}");
         Console.WriteLine($"deno        = {ShowTool(cfg.DenoPath, ToolInstaller.DenoExe)}");
@@ -263,19 +287,11 @@ public static class Program
         && Path.GetFileName(args[0]).StartsWith("edm_host", StringComparison.OrdinalIgnoreCase)
         && File.Exists(args[0]);
 
-    static string? OptionValue(string[] a, string name)
-    {
-        int i = Array.IndexOf(a, name);
-        if (i < 0) return null;
-        if (i + 1 >= a.Length) throw new ArgumentException($"{name} <id> required");
-        return a[i + 1];
-    }
-
     /// <summary>Registers this edm.exe for both browser families; an id option registers only that family, with that id.</summary>
     static int Install(string[] a)
     {
-        var chromeId = OptionValue(a, "--extension-id");
-        var firefoxId = OptionValue(a, "--firefox-id");
+        var chromeId = TakeOption(ref a, "--extension-id");
+        var firefoxId = TakeOption(ref a, "--firefox-id");
         if (chromeId == null && firefoxId == null) (chromeId, firefoxId) = (BrowserHost.ChromeId, BrowserHost.FirefoxId);
         var exe = Environment.ProcessPath!;
         BrowserHost.Register(exe, chromeId, firefoxId);

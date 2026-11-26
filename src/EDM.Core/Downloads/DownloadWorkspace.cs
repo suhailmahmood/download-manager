@@ -105,11 +105,12 @@ sealed partial class DownloadWorkspace
         return ws;
     }
 
-    /// <summary>File name for a stream: the requested name, else the playlist's name, else a time stamp; <paramref name="ext"/> replaces a missing or <paramref name="dropExt"/> extension.</summary>
+    /// <summary>File name for a stream: the requested name, else the requested stem with <paramref name="ext"/>, else the playlist's name, else a time stamp; <paramref name="ext"/> replaces a missing or <paramref name="dropExt"/> extension.</summary>
     internal static string StreamName(DownloadRequest rq, string ext, params string[] dropExt)
     {
         string name;
         if (!string.IsNullOrWhiteSpace(rq.FileName)) name = Naming.Sanitize(rq.FileName);
+        else if (!string.IsNullOrWhiteSpace(rq.FileStem)) return Naming.Sanitize(rq.FileStem + ext);
         else
         {
             var stem = Path.GetFileNameWithoutExtension(Naming.LastSegment(new Uri(rq.Url)));

@@ -54,6 +54,8 @@ public partial class SettingsWindow : Window
         ParallelBox.Text = _draft.MaxConcurrentJobs;
         LimitBox.Text = _draft.SpeedLimitKBps;
         DirBox.Text = _draft.DownloadDir;
+        foreach (var (value, label) in SettingsDraft.VideoCodecs) CodecBox.Items.Add(new ComboBoxItem { Content = label, Tag = value, IsSelected = value == _draft.VideoCodec });
+        foreach (var q in AppConfig.VideoQualities) VideoQualityBox.Items.Add(new ComboBoxItem { Content = SettingsDraft.QualityLabel(q), Tag = q, IsSelected = q == _draft.VideoQuality });
         // Browse, Locate, Download and Update share one width: just enough for the widest label.
         var buttonWidth = new[] { "Browse…", "Locate…", "Download", "Update" }.Max(label =>
         {
@@ -316,6 +318,8 @@ public partial class SettingsWindow : Window
         _draft.SpeedLimitKBps = LimitBox.Text;
         _draft.UseServerFileTime = TimeBox.IsChecked == true;
         _draft.KeepAwake = AwakeBox.IsChecked == true;
+        if (CodecBox.SelectedItem is ComboBoxItem { Tag: string codec }) _draft.VideoCodec = codec;
+        if (VideoQualityBox.SelectedItem is ComboBoxItem { Tag: int quality }) _draft.VideoQuality = quality;
 
         try { _draft.Commit(_mgr); }
         catch (Exception ex) { DialogWindow.Info(this, "Settings could not be saved", ex.Message); return; }

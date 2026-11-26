@@ -28,16 +28,12 @@ async function init() {
   if (/^https?:/i.test(tab0.url || "")) getFormats(tab0.url);
   $("auto").checked = s.autoCapture;
   $("auto").onchange = () => chrome.storage.local.set({ autoCapture: $("auto").checked });
-  $("codec").value = s.codec;
-  $("codec").onchange = () => chrome.storage.local.set({ codec: $("codec").value });
   $("ytaudio").value = s.ytAudio;
   $("ytaudio").onchange = () => chrome.storage.local.set({ ytAudio: $("ytaudio").value });
   // the note says what Shift+click does: the other action
   const showShift = () => $("shiftNote").textContent = $("action").value === "direct" ? "Shift+click opens the quality menu." : "Shift+click downloads directly.";
   $("action").value = s.buttonAction;
   $("action").onchange = () => { chrome.storage.local.set({ buttonAction: $("action").value }); showShift(); };
-  $("quality").value = String(s.directQuality);
-  $("quality").onchange = () => chrome.storage.local.set({ directQuality: Number($("quality").value) });
   showShift();
 
   // 3x3 position picker for the page button's initial spot

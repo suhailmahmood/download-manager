@@ -87,7 +87,7 @@ static class SourceCheck
             if (resp.Content.Headers.ContentType?.MediaType is "text/html") return diff;
             ranged = resp.StatusCode == HttpStatusCode.PartialContent;
             total = ranged ? resp.Content.Headers.ContentRange?.Length ?? -1 : resp.Content.Headers.ContentLength ?? -1;
-            name = Naming.FromResponse(resp, resp.RequestMessage?.RequestUri ?? new Uri(url), candidate.FileName);
+            name = Naming.FromResponse(resp, resp.RequestMessage?.RequestUri ?? new Uri(url), candidate.FileName, candidate.FileStem);
         } // disposing without reading the body drops the connection: only the headers were needed
         diff = new SourceMatch(false, true, name, total);
         if (total != size) return diff;

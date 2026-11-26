@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Easy Download Manager",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Sends downloads and videos playing on the page to Easy Download Manager (EDM).",
   "browser_specific_settings": {
     "gecko": {

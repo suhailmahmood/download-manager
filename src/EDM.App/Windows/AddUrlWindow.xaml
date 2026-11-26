@@ -14,6 +14,31 @@
 
         <CheckBox x:Name="PageBox" Margin="0,10,0,0" Content="This is a video page (YouTube, Facebook, X ...): extract the video with yt-dlp" />
 
+        <StackPanel x:Name="QualityPanel" Margin="0,12,0,0">
+            <TextBlock Text="Quality" Style="{StaticResource FieldLabel}" />
+            <Grid>
+                <ComboBox x:Name="QualityBox" AutomationProperties.Name="Quality" />
+                <!-- shown inside the box, left of its arrow, while the page's qualities are read or when reading them failed -->
+                <StackPanel x:Name="QualityStatus" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,36,0"
+                            IsHitTestVisible="False" Visibility="Collapsed">
+                    <Path x:Name="QualitySpinner" Width="14" Height="14" Margin="0,0,8,0" Data="M 7,1 A 6,6 0 1 1 1,7" Stroke="{DynamicResource AccentBrush}"
+                          StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
+                        <Path.RenderTransform><RotateTransform /></Path.RenderTransform>
+                        <Path.Triggers>
+                            <EventTrigger RoutedEvent="Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.Angle" From="0" To="360" Duration="0:0:0.9" RepeatBehavior="Forever" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </Path.Triggers>
+                    </Path>
+                    <TextBlock x:Name="QualityStatusText" Foreground="{DynamicResource FgFaintBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
         <TextBlock Text="Save to" Style="{StaticResource FieldLabel}" Margin="0,12,0,4" />
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="Browse_Click" />
@@ -23,7 +48,7 @@
         <Grid Margin="0,12,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,8,0">
-                <TextBlock Text="File name (optional)" Style="{StaticResource FieldLabel}" />
+                <TextBlock Text="File name, without extension (optional)" Style="{StaticResource FieldLabel}" />
                 <TextBox x:Name="NameBox" Padding="10,8" app:PathInput.Kind="FileName" />
             </StackPanel>
             <StackPanel Grid.Column="1" Margin="8,0,0,0">

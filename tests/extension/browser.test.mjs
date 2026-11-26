@@ -252,10 +252,12 @@ try {
     const pp = await connect(popupT.webSocketDebuggerUrl);
     await pp.send("Runtime.enable"); await pp.send("Log.enable");
     await waitFor(() => pp.evalJs(`document.querySelectorAll('#pos button').length === 9`), 5000);
-    const ui = JSON.parse(await pp.evalJs(`JSON.stringify({ pos: document.querySelectorAll('#pos button').length, on: document.querySelector('#pos .on')?.dataset.pos, codec: codec.value, audio: ytaudio.value, auto: auto.checked, rows: document.querySelectorAll('.setting').length })`));
-    check("the popup fills from the defaults", ui.pos === 9 && ui.on === "tr" && ui.codec === "small" && ui.audio === "original" && ui.auto === true && ui.rows === 6, JSON.stringify(ui));
-    await pp.evalJs(`(() => { codec.value = "compat"; codec.dispatchEvent(new Event("change")); document.querySelector('#pos [data-pos=bl]').click(); 1 })()`);
-    const saved = await waitFor(async () => { const s = JSON.parse(await swc.evalJs(`chrome.storage.local.get(["codec", "overlayPos"]).then((s) => JSON.stringify(s))`)); return s.codec === "compat" && s.overlayPos === "bl" ? s : null; }, 3000);
+    const ui = JSON.parse(await pp.evalJs(`JSON.stringify({ pos: document.querySelectorAll('#pos button').length, on: document.querySelector('#pos .on')?.dataset.pos, audio: ytaudio.value, auto: auto.checked, rows: document.querySelectorAll('.setting').length })`));
+    check("the popup fills from the defaults", ui.pos === 9 && ui.on === "tr" && ui.audio === "original" && ui.auto === true && ui.rows === 4, JSON.stringify(ui));
+    const lines = JSON.parse(await pp.evalJs(`JSON.stringify([...document.body.querySelectorAll("*")].filter((e) => ["Top", "Bottom"].some((s) => getComputedStyle(e)["border" + s + "Style"] !== "none" && e.closest(".grid, select, button, input, #menu") === null)).map((e) => e.textContent.trim()))`));
+    check("the popup has a divider only between its groups", JSON.stringify(lines) === JSON.stringify(["Video Settings", "Download button"]), JSON.stringify(lines));
+    await pp.evalJs(`(() => { ytaudio.value = "player"; ytaudio.dispatchEvent(new Event("change")); document.querySelector('#pos [data-pos=bl]').click(); 1 })()`);
+    const saved = await waitFor(async () => { const s = JSON.parse(await swc.evalJs(`chrome.storage.local.get(["ytAudio", "overlayPos"]).then((s) => JSON.stringify(s))`)); return s.ytAudio === "player" && s.overlayPos === "bl" ? s : null; }, 3000);
     check("changing popup settings saves them", !!saved);
     const popErrors = pp.events.filter((e) => e.method === "Runtime.exceptionThrown" || (e.method === "Log.entryAdded" && e.params.entry.level === "error"));
     check("no errors in the popup", popErrors.length === 0, JSON.stringify(popErrors.map((e) => e.params.exceptionDetails?.exception?.description || e.params.entry?.text)));

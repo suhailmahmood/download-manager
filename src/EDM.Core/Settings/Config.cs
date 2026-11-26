@@ -45,7 +45,7 @@ public sealed class AppConfig
     public const int MaxConnectionsLimit = 64;
     public const int MaxJobsLimit = 32;
 
-    // Every numeric setting normalizes itself on assignment, so Load, IPC, the CLI and the Settings window share one set of rules.
+    // Every numeric or choice setting normalizes itself on assignment, so Load, IPC, the CLI and the Settings window share one set of rules.
     int _connections = 16, _maxJobs = 4, _speedLimit;
     // never changed in place: a change builds a new dictionary and swaps it in, so job threads can read it without a lock
     volatile Dictionary<string, int> _hostConnections = new(StringComparer.OrdinalIgnoreCase);
@@ -99,6 +99,27 @@ public sealed class AppConfig
     /// <summary>Optional Netscape cookies.txt passed to yt-dlp for pages that need a login.</summary>
     public string CookiesFile { get; set; } = "";
 
+    /// <summary>A <see cref="VideoCodec"/> value: AV1, then VP9, then H.264, with Opus audio (the smallest files).</summary>
+    public const string CodecSmall = "small";
+    /// <summary>A <see cref="VideoCodec"/> value: H.264 with m4a audio (plays everywhere).</summary>
+    public const string CodecCompat = "compat";
+
+    public static bool IsVideoCodec(string? v) => v is CodecSmall or CodecCompat;
+
+    string _videoCodec = CodecSmall;
+    /// <summary>Which codec a video page's download prefers among formats of the same quality, wherever the page comes from. An unknown value becomes <see cref="CodecSmall"/>.</summary>
+    public string VideoCodec { get => _videoCodec; set => _videoCodec = IsVideoCodec(value) ? value : CodecSmall; }
+
+    /// <summary>The choices of <see cref="VideoQuality"/>: the picture's short side, 0 for the best.</summary>
+    public static readonly IReadOnlyList<int> VideoQualities = new[] { 0, 2160, 1440, 1080, 720, 480, 360 };
+
+    int _videoQuality;
+    /// <summary>
+    /// The most quality (the picture's short side, 720 for 720p; 0 for the best) of a video page or stream added without a quality or a row of its
+    /// quality menu. A value not in <see cref="VideoQualities"/> becomes 0.
+    /// </summary>
+    public int VideoQuality { get => _videoQuality; set => _videoQuality = VideoQualities.Contains(value) ? value : 0; }
+
     public int ConnectionsFor(string host) =>
         Clamp(HostConnections.TryGetValue(host, out var n) ? n : Connections);
 
@@ -116,7 +137,10 @@ public sealed class AppConfig
         var ytdlp = ExistingFileOrEmpty((string?)change["ytdlpPath"], "yt-dlp", ToolInstaller.YtDlpExe);
         var deno = ExistingFileOrEmpty((string?)change["denoPath"], "deno", ToolInstaller.DenoExe);
         var cookies = ExistingFileOrEmpty((string?)change["cookiesFile"], "cookies file");
-        int? connections = (int?)change["connections"], speedLimit = (int?)change["speedLimitKBps"], maxJobs = (int?)change["maxConcurrentJobs"];
+        int? connections = (int?)change["connections"], speedLimit = (int?)change["speedLimitKBps"], maxJobs = (int?)change["maxConcurrentJobs"], quality = (int?)change["videoQuality"];
+        var codec = (string?)change["videoCodec"];
+        if (codec != null && !IsVideoCodec(codec)) throw new ArgumentException($"video codec must be {CodecSmall} or {CodecCompat}, got \"{codec}\"");
+        if (quality is { } vq && !VideoQualities.Contains(vq)) throw new ArgumentException($"video quality must be one of {string.Join(", ", VideoQualities)}, got {vq}");
         bool? keepAwake = (bool?)change["keepAwake"], serverFileTime = (bool?)change["useServerFileTime"];
         var hosts = change["hostConnections"] is System.Text.Json.Nodes.JsonObject hc
             ? WithHosts(_hostConnections, hc.Select(p => KeyValuePair.Create(p.Key, (int?)p.Value ?? 0)).ToList())
@@ -132,6 +156,8 @@ public sealed class AppConfig
         if (ytdlp != null) YtDlpPath = ytdlp;
         if (deno != null) DenoPath = deno;
         if (cookies != null) CookiesFile = cookies;
+        if (codec != null) VideoCodec = codec;
+        if (quality != null) VideoQuality = quality.Value;
         if (hosts != null) _hostConnections = hosts;
     }
 

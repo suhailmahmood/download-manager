@@ -21,6 +21,8 @@ public static class Protocol
         ["downloadDir"] = c.DownloadDir,
         ["speedLimitKBps"] = c.SpeedLimitKBps,
         ["maxConcurrentJobs"] = c.MaxConcurrentJobs,
+        ["videoCodec"] = c.VideoCodec,
+        ["videoQuality"] = c.VideoQuality,
     };
 
     public static JsonObject JobJson(DownloadJob j) => new()
@@ -73,7 +75,7 @@ public static class Protocol
         {
             Url = RequiredUrl(m), Referrer = (string?)m["referrer"], UserAgent = (string?)m["userAgent"], Cookie = (string?)m["cookie"],
             AudioUrl = OptionalHttp((string?)m["audioUrl"]), FileName = (string?)m["fileName"], OutputDir = OutputDir((string?)m["outputDir"]),
-            Connections = (int?)m["connections"] ?? 0, Quality = Math.Max(0, (int?)m["quality"] ?? 0),
+            Connections = (int?)m["connections"] ?? 0, Quality = (int?)m["quality"] is { } q ? Math.Max(0, q) : null,
         };
         if (m["headers"] is JsonObject h)
             foreach (var (k, v) in h) if (v != null) rq.Headers[k] = (string)v!;

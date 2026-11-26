@@ -10,8 +10,8 @@ public sealed class LoginRequiredException : InvalidOperationException
     public LoginRequiredException(string message) : base(message) { }
 }
 
-/// <summary>A video page and how to read it. <see cref="Cookies"/>: the browser's login session (Netscape cookies.txt text), if any.</summary>
-public sealed record PageQuery(string Url, string? Cookies = null, string Codec = "compat", string? AudioTags = null);
+/// <summary>A video page and how to read it. <see cref="Cookies"/>: the browser's login session (Netscape cookies.txt text), if any. <see cref="Codec"/>: an <see cref="AppConfig.VideoCodec"/> value.</summary>
+public sealed record PageQuery(string Url, string? Cookies, string Codec, string? AudioTags = null);
 
 /// <summary>
 /// Turns a web page URL (YouTube, Facebook, X, Instagram, ...) into what can be downloaded from it, by asking yt-dlp (<see cref="IYtDlp"/>).

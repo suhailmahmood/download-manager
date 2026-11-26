@@ -89,11 +89,12 @@ public static class JobText
 
     public static string Detail(DownloadJob j) => Detail(j.State, j.Downloaded, j.Total, j.Speed, j.ActiveConnections, j.Error);
 
-    /// <summary>The name a job shows: its file's name once known, else the requested file name, else the last segment of the URL (or its host).</summary>
+    /// <summary>The name a job shows: its file's name once known, else the requested file name or stem, else the last segment of the URL (or its host).</summary>
     public static string Name(DownloadJob j)
     {
         if (!string.IsNullOrEmpty(j.FilePath)) return Path.GetFileName(j.FilePath);
         if (!string.IsNullOrWhiteSpace(j.Request.FileName)) return j.Request.FileName!;
+        if (!string.IsNullOrWhiteSpace(j.Request.FileStem)) return j.Request.FileStem!;
         try
         {
             var u = new Uri(j.Url);

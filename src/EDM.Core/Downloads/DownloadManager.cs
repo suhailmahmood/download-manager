@@ -168,9 +168,10 @@ public sealed class DownloadManager : IDisposable
         catch { return null; }
     }
 
-    static bool HasName(DownloadJob j, string name) =>
+    internal static bool HasName(DownloadJob j, string name) =>
         (j.FilePath != null && string.Equals(Path.GetFileName(j.FilePath), name, StringComparison.OrdinalIgnoreCase))
-        || (!string.IsNullOrWhiteSpace(j.Request.FileName) && string.Equals(j.Request.FileName, name, StringComparison.OrdinalIgnoreCase));
+        || (!string.IsNullOrWhiteSpace(j.Request.FileName) && string.Equals(j.Request.FileName, name, StringComparison.OrdinalIgnoreCase))
+        || (!string.IsNullOrWhiteSpace(j.Request.FileStem) && string.Equals(Naming.Sanitize(j.Request.FileStem + Naming.Extension(name)), name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Queues the job without asking anything, whatever its <see cref="DownloadJob.Problem"/>. For a job the user acted on in a way that

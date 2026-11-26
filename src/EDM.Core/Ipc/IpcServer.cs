@@ -97,7 +97,7 @@ public sealed class IpcServer
         var parts = new List<string> { (string?)m["cmd"] ?? "?" };
         if (m["url"] is JsonValue) parts.Add(Log.Url((string?)m["url"]));
         if (m["audioUrl"] is JsonValue) parts.Add("+audio " + Log.Url((string?)m["audioUrl"]));
-        foreach (var k in new[] { "id", "formatId", "codec", "audioTags", "quality", "connections", "fileName" }) if (m[k] is JsonValue v) parts.Add($"{k}={v}");
+        foreach (var k in new[] { "id", "formatId", "audioTags", "quality", "connections", "fileName" }) if (m[k] is JsonValue v) parts.Add($"{k}={v}");
         foreach (var k in new[] { "cookie", "cookies" }) if (m[k] is JsonValue c && !string.IsNullOrEmpty((string?)c)) parts.Add($"{k}=yes");
         if (m["headers"] is JsonObject h) parts.Add($"headers={h.Count}");
         if (m["referrer"] is JsonValue r && !string.IsNullOrEmpty((string?)r)) parts.Add("referrer=" + Log.Url((string?)r));
@@ -123,7 +123,7 @@ public sealed class IpcServer
                 return await AddPageAsync(m, formatId: null).ConfigureAwait(false);
             case "formats":
             {
-                var q = new PageQuery(Protocol.RequiredUrl(m), (string?)m["cookies"], (string?)m["codec"] ?? "compat", (string?)m["audioTags"]);
+                var q = new PageQuery(Protocol.RequiredUrl(m), (string?)m["cookies"], cfg.VideoCodec, (string?)m["audioTags"]);
                 using var deadline = new CancellationTokenSource(PageDeadline);
                 try
                 {
@@ -135,7 +135,7 @@ public sealed class IpcServer
             }
             case "streams":
             {
-                var menu = await _intake.Pages.StreamChoicesAsync(Protocol.ReadAdd(m), (string?)m["cookies"], (string?)m["codec"] ?? "compat", CancellationToken.None).ConfigureAwait(false);
+                var menu = await _intake.Pages.StreamChoicesAsync(Protocol.ReadAdd(m), (string?)m["cookies"], cfg.VideoCodec, CancellationToken.None).ConfigureAwait(false);
                 if (menu == null) return Protocol.Fail("This stream has no quality choices.");
                 var r = Menu(menu.Items);
                 if (menu.ByYtDlp) r["engine"] = "ytdlp";
@@ -197,7 +197,10 @@ public sealed class IpcServer
     /// </summary>
     static readonly TimeSpan PageDeadline = TimeSpan.FromSeconds(140);
 
-    /// <summary>addPage / addFormat: the page in <paramref name="m"/> becomes one download through <see cref="Intake"/>.</summary>
+    /// <summary>
+    /// addPage / addFormat: the page in <paramref name="m"/> becomes one download through <see cref="Intake"/>, with the configured codec.
+    /// Without a quality, <see cref="AppConfig.VideoQuality"/> is the most quality to download.
+    /// </summary>
     async Task<JsonNode> AddPageAsync(JsonObject m, string? formatId)
     {
         using var deadline = new CancellationTokenSource(PageDeadline);
@@ -206,8 +209,8 @@ public sealed class IpcServer
         {
             res = await _intake.AddAsync(new[] { Protocol.RequiredUrl(m) }, new IntakeOptions
             {
-                AsPage = true, Connections = (int?)m["connections"] ?? 0, Cookies = (string?)m["cookies"], Codec = (string?)m["codec"] ?? "compat",
-                FormatId = formatId, MaxQuality = Math.Max(0, (int?)m["quality"] ?? 0), AudioTags = (string?)m["audioTags"], OutputDir = Protocol.OutputDir((string?)m["outputDir"]),
+                AsPage = true, Connections = (int?)m["connections"] ?? 0, Cookies = (string?)m["cookies"],
+                FormatId = formatId, MaxQuality = (int?)m["quality"] is { } mq ? Math.Max(0, mq) : null, AudioTags = (string?)m["audioTags"], OutputDir = Protocol.OutputDir((string?)m["outputDir"]),
             }, deadline.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested) { return Protocol.Fail(PageInfo.TimeoutMessage); }
