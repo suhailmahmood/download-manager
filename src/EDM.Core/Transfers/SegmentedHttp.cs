@@ -49,6 +49,12 @@ sealed class SegmentedHttp(IJobRun run, HttpResume resume, Action<SourceProblem>
     static readonly TimeSpan ProbeHeadersTimeout = TimeSpan.FromSeconds(30);
     /// <summary>Wait before a failing connection retries, see <see cref="RetryDelay"/>. Fields so tests can shorten them.</summary>
     internal static TimeSpan RetryDelayBase = TimeSpan.FromMilliseconds(300), RetryDelayCap = TimeSpan.FromSeconds(5);
+    /// <summary>
+    /// Wait before the probe asks again after a 403, doubling per refusal (<see cref="ProbeForbiddenRetries"/> times). Video CDNs
+    /// (googlevideo.com) refuse a link for its first seconds and then serve the same link. A field so tests can shorten it.
+    /// </summary>
+    internal static TimeSpan ProbeForbiddenDelay = TimeSpan.FromSeconds(1);
+    const int ProbeForbiddenRetries = 3;
 
     /// <summary>
     /// Wait before retry number <paramref name="fails"/> (1-based, counted since the connection last brought bytes).
@@ -67,18 +73,24 @@ sealed class SegmentedHttp(IJobRun run, HttpResume resume, Action<SourceProblem>
     public bool SizeUnverified { get; private set; }
 
     // ------------------------------------------------------------------ probe
-    /// <summary>The first request for <paramref name="rq"/>: "Range: bytes=0-" unless <paramref name="forceSingle"/>. Retries network errors, 5xx and a server that sends no headers a few times.</summary>
+    /// <summary>The first request for <paramref name="rq"/>: "Range: bytes=0-" unless <paramref name="forceSingle"/>. Retries network errors, 5xx, 403 and a server that sends no headers a few times.</summary>
     public static async Task<ProbeResult> ProbeAsync(DownloadRequest rq, bool forceSingle, CancellationToken ct)
     {
-        for (int attempt = 0; ; attempt++)
+        for (int attempt = 0, refused = 0; ; )
         {
             try { return await ProbeOnceAsync(rq, forceSingle, ct).ConfigureAwait(false); }
+            catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Forbidden && refused < ProbeForbiddenRetries && !ct.IsCancellationRequested)
+            {
+                var wait = ProbeForbiddenDelay * (1 << refused++);
+                Log.Write("http", $"probe refused with 403 ({refused} of {ProbeForbiddenRetries}), trying again in {wait.TotalSeconds:0.#} s");
+                await Task.Delay(wait, ct).ConfigureAwait(false);
+            }
             catch (Exception e) when (attempt < 3 && !ct.IsCancellationRequested
                 && (e is IOException or HttpRequestException { StatusCode: null } or TaskCanceledException
                     || e is HttpRequestException { StatusCode: >= HttpStatusCode.InternalServerError }))
             {
                 Log.Write("http", $"probe attempt {attempt + 1} failed ({Log.Err(e)}), trying again");
-                await Task.Delay(500 * (1 << attempt), ct).ConfigureAwait(false);
+                await Task.Delay(500 * (1 << attempt++), ct).ConfigureAwait(false);
             }
         }
     }

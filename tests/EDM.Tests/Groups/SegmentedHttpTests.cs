@@ -144,7 +144,7 @@ static class SegmentedHttpTests
         }
     }
 
-    [Group("http: dropped connections and 429")]
+    [Group("http: dropped connections, 429 and 403")]
     static async Task Retries(TestContext test)
     {
         var server = await test.ServerAsync(); var baseUrl = server.Url;
@@ -167,6 +167,18 @@ static class SegmentedHttpTests
             var (job, secs) = await test.Run(baseUrl + "/capped?mb=8&rate=2097152", 8, "capped");
             test.Check("403 beyond 2 connections: the connection cap is lowered, still completes byte-exact",
                 job.State == JobState.Completed && Verify(job.FilePath, 8L << 20) && server.CappedRefused > 0, $"{secs:F1}s refused={server.CappedRefused} {job.Error}");
+        }
+
+        // a link refused with 403 for its first requests, then served (a fresh video CDN link)
+        {
+            var (job, secs) = await test.Run(baseUrl + "/forbidden-first?key=two&refuse=2&mb=2&rate=0", 4, "forbidden-two");
+            test.Check("probe refused with 403 twice, then served: retried, completes byte-exact",
+                job.State == JobState.Completed && Verify(job.FilePath, 2L << 20) && server.ForbiddenHits["two"] >= 3, $"{secs:F1}s hits={server.ForbiddenHits["two"]} {job.Error}");
+        }
+        {
+            var (job, _) = await test.Run(baseUrl + "/forbidden-first?key=always&refuse=1000&mb=2&rate=0", 4, "forbidden-always");
+            test.Check("probe refused with 403 every time: fails after 3 retries with the 403",
+                job.State == JobState.Failed && (job.Error ?? "").Contains("403") && server.ForbiddenHits["always"] == 4, $"{job.State} hits={server.ForbiddenHits["always"]} {job.Error}");
         }
     }
 

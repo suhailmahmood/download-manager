@@ -27,6 +27,7 @@ ThreadPool.SetMinThreads(64, 64);
 // process-wide waits of production code, shortened for every group alike (production keeps its defaults)
 SegmentedHttp.RetryDelayBase = TimeSpan.FromMilliseconds(30);
 SegmentedHttp.RetryDelayCap = TimeSpan.FromMilliseconds(500);
+SegmentedHttp.ProbeForbiddenDelay = TimeSpan.FromMilliseconds(30);
 SourceCheck.CheckTimeout = TimeSpan.FromSeconds(3);
 
 Directory.CreateDirectory(TestContext.RunRoot);

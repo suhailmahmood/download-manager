@@ -27,6 +27,8 @@ sealed class TestServer : IAsyncDisposable
     public long BigSendMs;
     /// <summary>Requests per resumable HLS/DASH segment: "plain/s3.ts", "dash/v-003.m4s".</summary>
     public readonly ConcurrentDictionary<string, int> RhlsHits = new();
+    /// <summary>Requests per /forbidden-first link (its <c>?key=</c>), refused or served.</summary>
+    public readonly ConcurrentDictionary<string, int> ForbiddenHits = new();
 
     // switches, set by the tests
     /// <summary>Version of the /file content (its bytes and ETag).</summary>
@@ -206,6 +208,12 @@ sealed class TestServer : IAsyncDisposable
                 await SendRanged(c, Mb(c));
             }
             finally { Interlocked.Decrement(ref _cappedInflight); }
+        });
+        // ?key= names the link, ?refuse= how many of its first requests get 403 (a CDN link refused for its first seconds)
+        app.MapGet("/forbidden-first", async c =>
+        {
+            if (ForbiddenHits.AddOrUpdate(c.Request.Query["key"].ToString(), 1, (_, v) => v + 1) <= Q(c, "refuse", 0)) { c.Response.StatusCode = 403; return; }
+            await SendRanged(c, Mb(c));
         });
         // /swap0: 4 MB with ETag "s1". The first ranged request (the probe) gets 64 KB, then, once the other connections had time
         // to take their ranges, the file is replaced (ETag "s2") and that connection dies: its retry at byte 0 asks with If-Range "s1"
