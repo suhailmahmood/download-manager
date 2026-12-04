@@ -131,8 +131,8 @@ sealed class TestServer : IAsyncDisposable
         {
             if (Volatile.Read(ref HtmlMode) == 1) { c.Response.ContentType = "text/html"; await c.Response.WriteAsync("<html><body>link expired</body></html>"); return; }
             if (Q(c, "holdMs", 0) is > 0 and var hold) await Task.Delay((int)hold, c.RequestAborted); // a slow server: headers come late
-            long size = Mb(c);
             int myVer = Volatile.Read(ref Ver);
+            long size = Mb(c) + (myVer == 2 && Q(c, "flip", 0) == 1 ? SwapGrowth : 0); // a file replaced mid-download has another size: a same-size one is taken for the same file
             c.Response.Headers.AcceptRanges = "bytes";
             var etag = $"\"v{myVer}\"";
             c.Response.Headers.ETag = etag;
@@ -180,6 +180,8 @@ sealed class TestServer : IAsyncDisposable
         c.Response.StatusCode = 401; c.Response.Headers.WWWAuthenticate = "Basic realm=\"t\"";
         return false;
     }
+
+    public const long SwapGrowth = 4096;
 
     void MapFailures(WebApplication app)
     {
@@ -238,8 +240,22 @@ sealed class TestServer : IAsyncDisposable
                 return;
             }
             var ifRange = c.Request.Headers.IfRange.ToString();
-            if (r is { } rr && (ifRange.Length == 0 || ifRange == etag)) await Send(c, Four, rr.from, rr.to, true, ver);
-            else await Send(c, Four, 0, Four - 1, false, ver);
+            long size = ver == 1 ? Four : Four + SwapGrowth; // the replacement has another size: a same-size file is taken for the same file
+            if (Range(c, size) is { } rr && (ifRange.Length == 0 || ifRange == etag)) await Send(c, size, rr.from, rr.to, true, ver);
+            else await Send(c, size, 0, size - 1, false, ver);
+        });
+        // /etag-edges: one file, but a request for a range starting at 0 carries another ETag than the other ranges (CDN edge vs origin)
+        app.MapGet("/etag-edges", async c =>
+        {
+            long size = Mb(c);
+            if (Q(c, "holdMs", 0) is > 0 and var hold) await Task.Delay((int)hold, c.RequestAborted); // all connections have sent their request before any answer
+            c.Response.Headers.AcceptRanges = "bytes";
+            var r = Range(c, size);
+            var etag = r is { from: 0 } ? "\"edge\"" : "\"origin\"";
+            c.Response.Headers.ETag = etag;
+            var ifRange = c.Request.Headers.IfRange.ToString();
+            if (r is { } rr && (ifRange.Length == 0 || ifRange == etag)) await Send(c, size, rr.from, rr.to, true, 1);
+            else await Send(c, size, 0, size - 1, false, 1);
         });
         app.MapGet("/busy", c => { c.Response.StatusCode = 503; return Task.CompletedTask; }); // a server having a bad moment
         // /stall: the first request gets 1 MB and then silence without the connection closing

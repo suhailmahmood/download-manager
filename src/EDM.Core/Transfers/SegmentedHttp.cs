@@ -67,6 +67,7 @@ sealed class SegmentedHttp(IJobRun run, HttpResume resume, Action<SourceProblem>
         : TimeSpan.FromMilliseconds(Math.Min(RetryDelayCap.TotalMilliseconds, RetryDelayBase.TotalMilliseconds * (1 << Math.Min(fails, 20))));
 
     int _active, _cap = int.MaxValue;
+    volatile bool _skipValidator;
     string? _lastError;
 
     /// <summary>The server gave no length and the body was close-delimited (HTTP/1.x, no chunking): a dropped connection looks like a clean end, so the file may be truncated.</summary>
@@ -410,6 +411,7 @@ sealed class SegmentedHttp(IJobRun run, HttpResume resume, Action<SourceProblem>
                 HttpResponseMessage? resp = pre; pre = null;
                 // one watchdog per attempt: it limits the wait for the response headers as well as every read
                 using var watch = new StallWatch(ct, stallTimeout);
+                bool sentValidator = false;
                 try
                 {
                     if (resp == null)
@@ -422,8 +424,10 @@ sealed class SegmentedHttp(IJobRun run, HttpResume resume, Action<SourceProblem>
                         }
                         long end = seg.End;
                         long? to = c.Probe.Ranges && end != long.MaxValue && end < c.Probe.Total ? end - 1 : null;
+                        var validator = _skipValidator ? null : c.Probe.Validator;
+                        sentValidator = validator != null;
                         using var req = c.Probe.Ranges
-                            ? Http.Build(rq, c.Probe.FinalUri.ToString(), startPos, to, c.Probe.Validator)
+                            ? Http.Build(rq, c.Probe.FinalUri.ToString(), startPos, to, validator)
                             : Http.Build(rq, c.Probe.FinalUri.ToString());
                         watch.Arm();
                         resp = await Http.SendAsync(req, watch.Token).ConfigureAwait(false);
@@ -456,9 +460,19 @@ sealed class SegmentedHttp(IJobRun run, HttpResume resume, Action<SourceProblem>
                                 if (cr?.From != startPos) throw new IOException("server returned a different range");
                                 if (cr.Length is { } len && len != c.Probe.Total) throw new FileChangedException();
                             }
-                            // 200 to "Range + If-Range" after a 206 probe: the validator no longer matches (file replaced) -> start over,
-                            // also at byte 0, where the new file's body would otherwise land beside the old file's bytes
-                            else if (c.Probe.RangeConfirmed) throw new FileChangedException();
+                            // 200 to "Range + If-Range" after a 206 probe: the validator no longer matches. A CDN whose edges give the
+                            // same file different ETags does that too, so when the size still matches the validator is dropped
+                            // and the request repeated (Content-Range's length is still checked). Otherwise the file was
+                            // replaced -> start over, also at byte 0, where the new file's body would land beside the old bytes
+                            else if (c.Probe.RangeConfirmed)
+                            {
+                                // only a request that carried the validator can be refused for it (others in flight when the flag was set did)
+                                if (!sentValidator || resp.Content.Headers.ContentLength != c.Probe.Total) throw new FileChangedException();
+                                Log.Write("http", $"connection {idx}: validator {c.Probe.Validator} not accepted but the size matches, requests go without it");
+                                _skipValidator = true;
+                                resp.Dispose(); resp = null;
+                                continue;
+                            }
                             // the probe never got a 206, so we can't tell: assume the server just ignores ranges
                             else if (startPos > 0) throw new RangeNotSupportedException();
                             else if (resp.Content.Headers.ContentLength is { } cl && cl != c.Probe.Total) throw new FileChangedException();

@@ -132,7 +132,7 @@ static class SegmentedHttpTests
             var dir = test.Dir("midflip"); server.ArmFlip();
             var job = new DownloadJob(new DownloadRequest { Url = baseUrl + "/file?mb=24&flip=1&abortKB=3072&rate=0", OutputDir = dir, Connections = 4 }, test.Cfg(dir));
             await job.RunAsync();
-            test.Check("file replaced mid-download: detected, restarted, final content is one consistent version", job.State == JobState.Completed && Verify(job.FilePath, 24L << 20, 2), $"{job.Error}");
+            test.Check("file replaced mid-download: detected, restarted, final content is one consistent version", job.State == JobState.Completed && Verify(job.FilePath, (24L << 20) + TestServer.SwapGrowth, 2), $"{job.Error}");
             Interlocked.Exchange(ref server.Ver, 1);
         }
 
@@ -140,7 +140,14 @@ static class SegmentedHttpTests
         {
             var (job, _) = await test.Run(baseUrl + "/swap0?rate=0", 2, "swap0");
             test.Check("file replaced, retry at byte 0 answered with 200 after a 206 probe: detected, restarted, one consistent version",
-                job.State == JobState.Completed && Verify(job.FilePath, 4L << 20, 2), $"{job.State} {job.Error}");
+                job.State == JobState.Completed && Verify(job.FilePath, (4L << 20) + TestServer.SwapGrowth, 2), $"{job.State} {job.Error}");
+        }
+
+        // a CDN whose edges give the same file different ETags: the 0- probe and the later ranges disagree, the size is the same
+        {
+            var (job, _) = await test.Run(baseUrl + "/etag-edges?mb=8&rate=0&holdMs=300", 8, "etagedges");
+            test.Check("validators differ between edges but the size matches: completes byte-exact, no restart",
+                job.State == JobState.Completed && Verify(job.FilePath, 8L << 20), $"{job.State} {job.Error}");
         }
     }
 
