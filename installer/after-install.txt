@@ -8,6 +8,6 @@ Chrome / Edge / Chromium:
 
 Firefox:
   1. Open about:debugging#/runtime/this-firefox.
-  2. Click "Load Temporary Add-on" and pick extension\manifest.firefox.json (it must be loaded again after each Firefox restart).
+  2. Click "Load Temporary Add-on" and pick extension\manifest.json (it must be loaded again after each Firefox restart).
 
 The extension finds the app by itself; nothing else needs to be set up.

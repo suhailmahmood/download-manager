@@ -4,7 +4,7 @@
 
 ALWAYS USE `tools/build.ps1` for building EDM after making any changes that need EDM rebuild. It publishes the GUI and the CLI into the folder `app/`, launches `app/EasyDownloadManager.exe --background` (tray only, no main window), and prints one line (`OK pid N`) or only the compiler errors.
 
-Every change under `extension/` also bumps `version` in both `extension/manifest.json` and `extension/manifest.firefox.json`, to the same value (a test checks that they match).
+Every change under `extension/` also bumps `version` in `extension/manifest.json`.
 
 ## Versioning
 

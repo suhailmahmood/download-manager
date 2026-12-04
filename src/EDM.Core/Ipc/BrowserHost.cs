@@ -15,7 +15,7 @@ public static class BrowserHost
 {
     /// <summary>The id of the EDM extension in Chrome and Edge, fixed by the "key" in extension/manifest.json.</summary>
     public const string ChromeId = "hhjchgppegejfafhoeokdehlblmgdcch";
-    /// <summary>The id of the EDM add-on in Firefox (browser_specific_settings in extension/manifest.firefox.json).</summary>
+    /// <summary>The id of the EDM add-on in Firefox (browser_specific_settings in extension/manifest.json).</summary>
     public const string FirefoxId = "edm@easy-download-manager";
 
     public static readonly string HostName = "edm_host" + (Instance.Name.Length == 0 ? "" : "_" + Instance.Name);

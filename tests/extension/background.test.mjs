@@ -39,12 +39,12 @@ const { mediaKind, itemKey, isVideoPage, isYouTubeVideoPage, VIDEO_PAGE, PERMALI
 
 // ---- the shared scripts are loaded where each script runs, in dependency order
 eq("the service worker imports the shared and background scripts", imported, ["sites.js", "common.js", "host.js", "capture.js"]);
-const chromeManifest = JSON.parse(read("manifest.json"));
-const firefoxManifest = JSON.parse(read("manifest.firefox.json"));
-eq("Firefox loads the same scripts, then background.js", firefoxManifest.background.scripts, ["sites.js", "common.js", "host.js", "capture.js", "background.js"]);
-for (const [name, m] of [["Chrome", chromeManifest], ["Firefox", firefoxManifest]])
-  eq(`${name} content scripts load sites.js and common.js before content.js`, m.content_scripts[0].js, ["sites.js", "common.js", "content.js"]);
-eq("both manifests have the same version", chromeManifest.version, firefoxManifest.version);
+const manifest = JSON.parse(read("manifest.json"));
+eq("Chrome runs background.js as the service worker", manifest.background.service_worker, "background.js");
+eq("Firefox loads the same scripts, then background.js", manifest.background.scripts, ["sites.js", "common.js", "host.js", "capture.js", "background.js"]);
+eq("every background script exists", manifest.background.scripts.filter((f) => !fs.existsSync(path.join(extDir, f))), []);
+eq("the Firefox add-on id matches BrowserHost.FirefoxId", manifest.browser_specific_settings.gecko.id, /FirefoxId = "([^"]+)"/.exec(fs.readFileSync(path.join(extDir, "../src/EDM.Core/Ipc/BrowserHost.cs"), "utf8"))[1]);
+eq("content scripts load sites.js and common.js before content.js", manifest.content_scripts[0].js, ["sites.js", "common.js", "content.js"]);
 const content = read("content.js");
 eq("content.js uses the shared PERMALINK and does not define its own", [/\bPERMALINK\.test\(/.test(content), /(const|let|var)\s+PERMALINK\b/.test(content)], [true, false]);
 eq("content.js uses the shared YouTube page rule", [/isYouTubeVideoPage\(location\.href\)/.test(content), /youtube\\\.com/.test(content)], [true, false]);
