@@ -115,7 +115,8 @@ public partial class App : Application, IAppShell
         _mgr.JobAdded += (j, inGroup, held) =>
         {
             if (held) Dispatcher.BeginInvoke(() => ConfirmStart(j));
-            else if (UiSettings.Current.ShowProgressWindow && !inGroup) Dispatcher.BeginInvoke(() => ShowProgress(j));
+            // a small file can be done before this runs: the completion window already covers it
+            else if (UiSettings.Current.ShowProgressWindow && !inGroup) Dispatcher.BeginInvoke(() => { if (j.State != JobState.Completed) ShowProgress(j); });
         };
         _ = _session.Start(new IpcServer(_mgr) { OnShow = () => Dispatcher.BeginInvoke(ShowMain), OnShutdown = () => Dispatcher.BeginInvoke(ExitApp) }, _cts.Token);
 

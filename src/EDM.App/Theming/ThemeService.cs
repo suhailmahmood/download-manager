@@ -46,7 +46,12 @@ public static class ThemeService
 
     const int WM_SETTINGCHANGE = 0x001A, WM_DWMCOLORIZATIONCOLORCHANGED = 0x0320;
 
-    static void Hook(Window w) => HwndSource.FromHwnd(new WindowInteropHelper(w).Handle)?.AddHook(WndProc);
+    /// <summary>A window that lost its handle before this ran (closed while being shown) has nothing to hook.</summary>
+    static void Hook(Window w)
+    {
+        var handle = new WindowInteropHelper(w).Handle;
+        if (handle != IntPtr.Zero) HwndSource.FromHwnd(handle)?.AddHook(WndProc);
+    }
 
     /// <summary>Windows tells every window when the app light/dark mode ("ImmersiveColorSet") or the accent color changes.</summary>
     static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
