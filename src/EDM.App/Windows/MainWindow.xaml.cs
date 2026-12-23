@@ -365,13 +365,20 @@ public partial class MainWindow : Window
         finally { _probing = false; }
     }
 
+    /// <summary>The menu opens only for a row, never for the empty space around rows, and always acts on the row it was opened on.</summary>
+    void List_ContextMenuOpening(object s, ContextMenuEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject d || ItemsControl.ContainerFromElement(List, d) is not ListBoxItem row) { e.Handled = true; return; }
+        // Ctrl or Shift + right click does not select the row by itself
+        if (!row.IsSelected) List.SelectedItem = row.DataContext;
+    }
+
     void Menu_Opened(object s, RoutedEventArgs e)
     {
         var sel = List.SelectedItems.Cast<DownloadItem>().ToList();
         MOpen.IsEnabled = sel.Any(i => i.CanOpen);
         MPause.Visibility = sel.Any(i => i.CanPause) ? Visibility.Visible : Visibility.Collapsed;
         MResume.Visibility = sel.Any(i => i.CanResume) ? Visibility.Visible : Visibility.Collapsed;
-        if (sel.Count == 0) ((ContextMenu)List.ContextMenu).IsOpen = false;
     }
 
     void ItemX_Click(object s, RoutedEventArgs e) => Run("Could not remove", DeleteAsync(Targets(s).ToList()));

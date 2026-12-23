@@ -151,7 +151,7 @@
             <ListBox x:Name="List" FocusVisualStyle="{x:Null}" Background="Transparent" BorderThickness="0" Margin="0" Padding="0"
                      ItemContainerStyle="{StaticResource ItemContainer}" SelectionMode="Extended"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" MouseDoubleClick="ItemDetails_Click"
-                     KeyDown="List_KeyDown">
+                     KeyDown="List_KeyDown" ContextMenuOpening="List_ContextMenuOpening">
                 <ListBox.Template>
                     <ControlTemplate TargetType="ListBox">
                         <!-- scrollbar floats over the right margin, so cards keep the same 20px inset on both sides -->
