@@ -39,6 +39,9 @@ public sealed record JobFailure(FailureKind Kind, string Message)
     {
         TrackFailedException t => t.Failure,
         SourceChangedException s => new(FailureKind.SourceChanged, s.Message) { Problem = s.Kind },
+        HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => new(FailureKind.Http,
+            "The server rejected EDM's request (HTTP 403). The link may have expired, or the site may block download tools. Try downloading it in your browser.")
+            { HttpStatus = 403 },
         HttpRequestException { StatusCode: { } sc } => new(FailureKind.Http, $"HTTP {(int)sc} {sc}") { HttpStatus = (int)sc },
         RetryExhaustedException r => new(FailureKind.RetriesExhausted, r.Message),
         InsufficientSpaceException d => new(FailureKind.Disk, d.Message),
