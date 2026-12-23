@@ -29,7 +29,7 @@
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
-                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                     </Grid.RowDefinitions>
                     <TextBlock Text="Downloaded" Foreground="{DynamicResource FgDimBrush}" Margin="0,2,24,2" />
                     <TextBlock x:Name="DoneText" Grid.Column="1" Margin="0,2" />
@@ -42,6 +42,9 @@
                     <TextBlock Text="Saving to" Grid.Row="4" Foreground="{DynamicResource FgDimBrush}" Margin="0,2,24,2" />
                     <TextBlock x:Name="PathText" Grid.Row="4" Grid.Column="1" Margin="0,2" Cursor="Hand" TextDecorations="Underline"
                                TextTrimming="CharacterEllipsis" MouseLeftButtonUp="Folder_Click" />
+                    <TextBlock x:Name="SourceLabel" Text="Source page" Grid.Row="5" Foreground="{DynamicResource FgDimBrush}" Margin="0,2,24,2" />
+                    <TextBlock x:Name="SourceText" Grid.Row="5" Grid.Column="1" Margin="0,2" Cursor="Hand" TextDecorations="Underline"
+                               TextTrimming="CharacterEllipsis" MouseLeftButtonUp="Source_Click" />
                 </Grid>
             </Border>
 

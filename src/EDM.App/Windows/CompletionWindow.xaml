@@ -15,6 +15,8 @@
                 </StackPanel>
             </DockPanel>
         </Border>
+        <TextBlock x:Name="SourceText" FontSize="12" Margin="2,8,0,0" Cursor="Hand" TextDecorations="Underline" TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource FgDimBrush}" Visibility="Collapsed" MouseLeftButtonUp="Source_Click" />
         <TextBlock x:Name="Hint" Foreground="{DynamicResource FgFaintBrush}" FontSize="10" Opacity="0.7" Margin="2,6,0,0" TextWrapping="Wrap"
                    Text="Drag to move · Ctrl to copy" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">

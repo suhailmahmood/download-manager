@@ -19,6 +19,10 @@ public partial class ProgressWindow : Window
         Icon = AppIcon.Window;
         ThemeService.Register(this);
         UrlText.Text = job.Url;
+        var source = ShellOpen.SourcePage(job);
+        SourceText.Text = source;
+        SourceText.ToolTip = source;
+        SourceLabel.Visibility = SourceText.Visibility = source != null ? Visibility.Visible : Visibility.Collapsed;
         if (UiSettings.Current.ProgressDetailsOpen) SetDetails(true);
         LimitBox.Text = job.SpeedLimitKBps.ToString();
         ConnBox.Text = ConnCount().ToString();
@@ -124,6 +128,8 @@ public partial class ProgressWindow : Window
     }
 
     void Folder_Click(object s, RoutedEventArgs e) => ShellOpen.ShowInFolder(_job.FilePath);
+
+    void Source_Click(object s, RoutedEventArgs e) => ShellOpen.OpenUrl(SourceText.Text);
 
     void Close_Click(object s, RoutedEventArgs e) => Close();
 }

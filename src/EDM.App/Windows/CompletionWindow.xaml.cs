@@ -44,6 +44,13 @@ public partial class CompletionWindow : Window
             long len = 0; try { len = new FileInfo(paths[0]).Length; } catch { }
             InfoText.Text = JobText.Size(len) + "  ·  " + Path.GetDirectoryName(paths[0]);
             FileIcon.Source = IconOf(paths[0]);
+            if (ShellOpen.SourcePage(_jobs[0]) is { } source)
+            {
+                SourceText.Text = "From: " + source;
+                SourceText.ToolTip = source;
+                SourceText.Tag = source;
+                SourceText.Visibility = Visibility.Visible;
+            }
         }
         else
         {
@@ -166,6 +173,8 @@ public partial class CompletionWindow : Window
         if (_jobs.Count > 0) ShellOpen.OpenFile(_jobs[0].FilePath!);
         Close();
     }
+
+    void Source_Click(object s, RoutedEventArgs e) => ShellOpen.OpenUrl(SourceText.Tag as string);
 
     void Folder_Click(object s, RoutedEventArgs e)
     {

@@ -8,6 +8,19 @@ public static class ShellOpen
     /// <summary>Opens the file with the app Windows has for it.</summary>
     public static void OpenFile(string path) => Run(() => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }));
 
+    /// <summary>Opens the page in the default browser. Only http(s) links are opened.</summary>
+    public static void OpenUrl(string? url)
+    {
+        if (Intake.IsHttp(url)) Run(() => Process.Start(new ProcessStartInfo(url!) { UseShellExecute = true }));
+    }
+
+    /// <summary>The page a download came from, or null when it is unknown, not http(s), or just the download's own link.</summary>
+    public static string? SourcePage(DownloadJob job)
+    {
+        var r = job.Request.Referrer;
+        return Intake.IsHttp(r) && !string.Equals(r, job.Url, StringComparison.OrdinalIgnoreCase) ? r : null;
+    }
+
     /// <summary>Opens an Explorer window on the file's folder with the file selected.</summary>
     public static void Reveal(string path) => Run(() => Process.Start("explorer.exe", $"/select,\"{path}\""));
 
